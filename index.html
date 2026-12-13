@@ -56,7 +56,7 @@ const toast=msg=>{const root=$('#toastRoot');root.innerHTML='<div class="toast">
 const button=(label,action,cls='btn')=>'<button class="'+cls+'" data-action="'+action+'">'+label+'</button>';
 function pushAppHistory(layer='screen'){history.pushState({vocaNote:true,screen,layer},'',location.href)}
 function setScreen(s){if(s!==screen){screen=s;pushAppHistory('screen')}$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.screen===s));render()}
-function render(){if(screen==='home')renderHome();if(screen==='books')renderBooks();if(screen==='book-detail')renderBookDetail();if(screen==='calendar')renderCalendar();if(screen==='stats')renderStats();if(screen==='settings')renderSettings();$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.screen===screen||(screen==='book-detail'&&b.dataset.screen==='books')));document.body.classList.toggle('dark',state.settings.theme==='dark')}
+function render(){if(screen==='home')renderHome();if(screen==='books')renderBooks();if(screen==='book-detail')renderBookDetail();if(screen==='calendar')renderCalendar();if(screen==='stats')renderStats();if(screen==='settings')renderSettings();$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.screen===screen||(screen==='book-detail'&&b.dataset.screen==='books')));const dark=state.settings.theme==='dark';document.body.classList.toggle('dark',dark);const themeMeta=$('meta[name="theme-color"]');if(themeMeta)themeMeta.content=dark?'#000000':'#101a35'}
 function renderHome(){
  const words=allWords(),due=words.filter(isDue),unknown=words.filter(w=>w.mark==='unknown');
  $('#main').innerHTML='<div class="heroactions" style="margin:0 0 18px">'+button('단어 추가','add-word','btn soft')+button('사진에서 추가','scan-photo','btn')+'</div>'+
