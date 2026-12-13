@@ -1,0 +1,20 @@
+{
+  "name": "VocaNote · 나만의 단어장",
+  "short_name": "VocaNote",
+  "description": "단어장과 복습 퀴즈를 한곳에서",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f7fc",
+  "theme_color": "#101a35",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
