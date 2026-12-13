@@ -27,7 +27,7 @@
 <button data-screen="settings"><span>⚙</span>설정</button>
 </div></nav>
 <div id="modalRoot"></div><div id="quizRoot"></div><div id="toastRoot"></div>
-<input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden>
+<input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden><input id="ocrFile" type="file" accept="image/*" multiple hidden>
 <script>
 'use strict';
 const STORE='vocanote-v1';
@@ -44,7 +44,7 @@ try{state=JSON.parse(localStorage.getItem(STORE))||defaultState()}catch{state=de
 if(!state.books||!Array.isArray(state.books))state=defaultState();
 if(!state.settings)state.settings=defaultState().settings;
 state.books.forEach(b=>{if(!Array.isArray(b.words))b.words=[]});
-let screen='home',selectedDate=today(),calCursor=new Date(),activeBook=state.selectedBook||state.books[0]?.id||null,bookFilter='all',wordQuery='',quiz=null,blinkTimer=null,quizTimer=null,searchOpen=false;
+let screen='home',selectedDate=today(),calCursor=new Date(),activeBook=state.selectedBook||state.books[0]?.id||null,bookFilter='all',wordQuery='',quiz=null,blinkTimer=null,quizTimer=null,searchOpen=false,pendingOcrWords=[],pendingOcrBookId=null;
 const save=()=>localStorage.setItem(STORE,JSON.stringify(state));
 const bookById=id=>state.books.find(b=>b.id===id);
 const allWords=()=>state.books.flatMap(b=>b.words.map(w=>({...w,bookId:b.id,bookName:b.name})));
@@ -60,7 +60,7 @@ function renderHome(){
  const words=allWords(),due=words.filter(isDue),unknown=words.filter(w=>w.mark==='unknown'),todayHistory=state.history.filter(h=>h.date===today()).length,progress=words.length?Math.round((words.length-due.length)/words.length*100):0;
  const daily=Math.min(Number(state.settings.dailyNew)||20,words.filter(w=>!w.lastReview).length);
  $('#main').innerHTML='<div class="eyebrow">'+today()+'</div><h1 class="h1">오늘도 한 단어씩.</h1><p class="sub">기억이 흐려지기 전에 다시 만나면 오래 남아요.</p>'+
- '<section class="hero"><div class="eyebrow">오늘의 학습</div><h2>'+due.length+'개 단어를 복습할 시간이에요</h2><p>새 단어 '+daily+'개 · 복습 대기 '+due.length+'개 · 오늘 학습 '+todayHistory+'회</p><div class="heroactions">'+button('학습 시작하기','study','btn light')+button('단어 추가','add-word','btn soft')+'</div></section>'+
+ '<section class="hero"><div class="eyebrow">오늘의 학습</div><h2>'+due.length+'개 단어를 복습할 시간이에요</h2><p>새 단어 '+daily+'개 · 복습 대기 '+due.length+'개 · 오늘 학습 '+todayHistory+'회</p><div class="heroactions">'+button('학습 시작하기','study','btn light')+button('단어 추가','add-word','btn soft')+button('사진에서 추가','scan-photo','btn ghost')+'</div></section>'+
  '<div class="grid2"><div class="statbox"><strong>'+words.length+'</strong><span>전체 단어</span></div><div class="statbox"><strong>'+due.length+'</strong><span>복습할 단어</span></div><div class="statbox"><strong>'+unknown.length+'</strong><span>모르는 단어</span></div></div>'+
  '<section class="section"><div class="secthead"><h3>빠른 학습</h3><span class="pill">4가지 퀴즈</span></div><div class="grid2">'+
  '<button class="tile" data-action="quiz-flash"><span class="ico">🃏</span><span><b>단어 카드</b><small>넘기며 기억 확인</small></span></button>'+
@@ -81,7 +81,7 @@ function renderBookDetail(){
  const b=bookById(activeBook);if(!b){setScreen('books');return}
  const words=b.words.filter(w=>(bookFilter==='all'||w.mark===bookFilter)&&(!wordQuery||[w.term,w.meaning,w.example,w.synonyms].join(' ').toLowerCase().includes(wordQuery.toLowerCase())));
  const rows=words.map(w=>'<div class="wordrow">'+(w.image?'<img class="wordthumb" src="'+esc(w.image)+'" alt="">':'')+'<div class="wordmain" data-action="edit-word" data-id="'+w.id+'"><b>'+esc(w.term)+' '+(w.pronunciation?'<small class="muted">/'+esc(w.pronunciation)+'/</small>':'')+'</b><p>'+esc(w.meaning)+' '+(w.pos?'<span class="pill">'+esc(w.pos)+'</span>':'')+'</p><small class="muted">다음 복습 '+dateLabel(w.due)+' · 예상 기억률 '+recallRate(w)+'%</small></div><div class="wordactions"><button class="round '+(w.mark==='known'?'markknown':'')+'" title="아는 단어" data-action="mark-known" data-id="'+w.id+'">✓</button><button class="round '+(w.mark==='unknown'?'markunknown':'')+'" title="모르는 단어" data-action="mark-unknown" data-id="'+w.id+'">?</button><button class="round '+(w.mark==='star'?'markknown':'')+'" title="즐겨찾기" data-action="mark-star" data-id="'+w.id+'">☆</button><button class="round" data-action="edit-word" data-id="'+w.id+'">✎</button></div></div>').join('');
- $('#main').innerHTML='<div class="toolbar"><button class="linkbtn" data-action="goto-books">‹ 단어장</button><span class="pill">'+b.words.length+'개</span></div><div class="eyebrow">'+esc(b.language)+'</div><h1 class="h1">'+esc(b.name)+'</h1><p class="sub">'+esc(b.description||'나만의 단어 모음')+'</p><div class="toolbar">'+button('+ 단어 추가','add-word')+button('퀴즈','study','btn soft')+button('모르는 단어','quiz-unknown','btn ghost small')+button('CSV','export-csv','btn ghost small')+'<button class="btn ghost small" data-action="book-options">•••</button></div><input class="field" id="wordSearch" placeholder="단어 또는 뜻 검색" value="'+esc(wordQuery)+'"><div class="tabs" style="margin:12px 0"><button class="tab '+(bookFilter==='all'?'active':'')+'" data-action="filter" data-value="all">전체</button><button class="tab '+(bookFilter==='unknown'?'active':'')+'" data-action="filter" data-value="unknown">모르는 단어</button><button class="tab '+(bookFilter==='known'?'active':'')+'" data-action="filter" data-value="known">아는 단어</button><button class="tab '+(bookFilter==='star'?'active':'')+'" data-action="filter" data-value="star">즐겨찾기</button></div>'+ (rows||'<div class="empty">표시할 단어가 없어요.<br>단어 추가 버튼으로 시작해 보세요.</div>');
+ $('#main').innerHTML='<div class="toolbar"><button class="linkbtn" data-action="goto-books">‹ 단어장</button><span class="pill">'+b.words.length+'개</span></div><div class="eyebrow">'+esc(b.language)+'</div><h1 class="h1">'+esc(b.name)+'</h1><p class="sub">'+esc(b.description||'나만의 단어 모음')+'</p><div class="toolbar">'+button('+ 단어 추가','add-word')+button('퀴즈','study','btn soft')+button('모르는 단어','quiz-unknown','btn ghost small')+button('사진에서 추가','scan-photo','btn soft small')+button('CSV','export-csv','btn ghost small')+'<button class="btn ghost small" data-action="book-options">•••</button></div><input class="field" id="wordSearch" placeholder="단어 또는 뜻 검색" value="'+esc(wordQuery)+'"><div class="tabs" style="margin:12px 0"><button class="tab '+(bookFilter==='all'?'active':'')+'" data-action="filter" data-value="all">전체</button><button class="tab '+(bookFilter==='unknown'?'active':'')+'" data-action="filter" data-value="unknown">모르는 단어</button><button class="tab '+(bookFilter==='known'?'active':'')+'" data-action="filter" data-value="known">아는 단어</button><button class="tab '+(bookFilter==='star'?'active':'')+'" data-action="filter" data-value="star">즐겨찾기</button></div>'+ (rows||'<div class="empty">표시할 단어가 없어요.<br>단어 추가 버튼으로 시작해 보세요.</div>');
 }
 function renderCalendar(){
  const y=calCursor.getFullYear(),m=calCursor.getMonth(),first=new Date(y,m,1),days=new Date(y,m+1,0).getDate(),offset=first.getDay();
@@ -126,6 +126,75 @@ function saveWord(){
  if(!w){w={id:uid(),created:today(),due:today(),stability:1,difficulty:5,reps:0,interval:0,mark:'',lastReview:''};b.words.push(w)}
  Object.assign(w,{term,meaning,pos:get('pos'),pronunciation:get('pronunciation'),synonyms:get('synonyms'),antonyms:get('antonyms'),image:get('image'),example:get('example'),explanation:get('explanation')});
  save();closeModal();toast('단어를 저장했어요.');render();
+}
+function loadOcrLibrary(){
+ if(window.Tesseract&&window.Tesseract.createWorker)return Promise.resolve();
+ return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';script.onload=resolve;script.onerror=()=>reject(new Error('사진 인식 엔진을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'));document.head.appendChild(script)});
+}
+function parseOcrWords(text,language){
+ const result=[],seen=new Set();
+ String(text||'').split(/\\r?\\n/).forEach(raw=>{
+  let line=raw.replace(/[\\u000c]/g,' ').trim().replace(/^[•·▪■▶►*\\-]+\\s*/,'').replace(/^\\d{1,3}[.)、:]\\s*/,'').replace(/\\s+/g,' ').trim();
+  if(!line||line.length>120||/^(단어|영단어|뜻|의미|word|words|meaning|vocabulary|번역|예문)$/i.test(line))return;
+  let term='',meaning='',m=line.match(/^(.+?)\\s*[,;:：|｜]\\s*(.+)$/)||raw.match(/^(.+?)\\s{2,}(.+)$/);
+  if(m){term=m[1].trim();meaning=m[2].trim()}
+  if(!meaning){
+   const ko=line.search(/[가-힣]/);
+   if(ko>0){term=line.slice(0,ko).trim();meaning=line.slice(ko).trim()}
+  }
+  if(!meaning){
+   const parts=line.split(/\\s+/);
+   if(parts.length>1){term=parts.shift();meaning=parts.join(' ')}
+   else term=line;
+  }
+  term=term.replace(/^[\\s\\"'“”‘’()[\\]{}]+|[\\s\\"'“”‘’()[\\]{}]+$/g,'').trim();
+  meaning=meaning.replace(/^[\\s:：,;|｜–—-]+|[\\s,;|｜]+$/g,'').trim();
+  if(!term||term.length<1||/^\\d+$/.test(term))return;
+  const key=term.toLocaleLowerCase();
+  if(seen.has(key))return;
+  seen.add(key);result.push({term,meaning});
+ });
+ return result.slice(0,100);
+}
+function openOcrReview(words,bookId){
+ pendingOcrWords=words;pendingOcrBookId=bookId;
+ const b=bookById(bookId);
+ const body='<p class="sub">사진에서 '+words.length+'개 후보를 찾았어요. 잘못 읽힌 글자는 수정하고, 필요 없는 줄은 단어 칸을 비우세요.</p><div class="ocrlist">'+words.map((w,i)=>'<div class="panel" style="padding:10px;margin:8px 0"><div class="formgroup"><label>단어 '+(i+1)+'</label><input class="field" id="ocr_term_'+i+'" value="'+esc(w.term)+'"></div><div class="formgroup"><label>뜻 / 번역</label><input class="field" id="ocr_meaning_'+i+'" value="'+esc(w.meaning)+'" placeholder="뜻을 입력해 주세요"></div></div>').join('')+'</div><p class="note">저장할 단어장: '+esc(b?.name||'선택한 단어장')+' · 뜻이 비어 있는 줄은 저장되지 않아요. 사진은 이 기기에서 분석되고 서버로 전송되지 않아요.</p>';
+ openModal('사진 인식 결과',body,button('취소','close-modal','btn ghost')+button('단어장에 한 번에 추가','save-ocr-words','btn'));
+}
+function saveOcrWords(){
+ const b=bookById(pendingOcrBookId);if(!b){toast('대상 단어장을 찾을 수 없어요.');return}
+ let added=0,duplicate=0,missing=0;
+ pendingOcrWords.forEach((w,i)=>{
+  const term=$('#ocr_term_'+i)?.value.trim()||'',meaning=$('#ocr_meaning_'+i)?.value.trim()||'';
+  if(!term)return;
+  if(!meaning){missing++;return}
+  if(b.words.some(x=>String(x.term).trim().toLocaleLowerCase()===term.toLocaleLowerCase())){duplicate++;return}
+  b.words.push({id:uid(),term,meaning,pos:'',pronunciation:'',synonyms:'',antonyms:'',image:'',example:'',explanation:'',created:today(),due:today(),stability:1,difficulty:5,reps:0,interval:0,mark:'',lastReview:''});added++;
+ });
+ save();closeModal();pendingOcrWords=[];pendingOcrBookId=null;render();
+ toast(added+'개 추가'+(duplicate?' · 중복 '+duplicate+'개 제외':'')+(missing?' · 뜻 미입력 '+missing+'개 제외':''));
+}
+async function scanPhotos(fileList){
+ const files=Array.from(fileList||[]).filter(f=>f&&f.type&&f.type.startsWith('image/')).slice(0,5),b=bookById(activeBook);
+ if(!b){toast('먼저 단어장을 선택해 주세요.');return}
+ if(!files.length){toast('사진 파일을 선택해 주세요.');return}
+ let worker=null;
+ try{
+  toast('사진 인식 엔진을 준비하고 있어요.');
+  await loadOcrLibrary();
+  const lang=b.language==='일본어'?'jpn+kor':b.language==='중국어'?'chi_sim+kor':b.language==='한국어'?'kor+eng':'eng+kor';
+  worker=await Tesseract.createWorker(lang,1,{logger:m=>{if(m.status==='recognizing text'&&m.progress)toast('글자 인식 중 '+Math.round(m.progress*100)+'%')}});
+  const texts=[];
+  for(let i=0;i<files.length;i++){
+   toast('사진 분석 중 '+(i+1)+' / '+files.length);
+   const out=await worker.recognize(files[i]);texts.push(out?.data?.text||'');
+  }
+  const words=parseOcrWords(texts.join('\\n'),b.language);
+  if(!words.length){openModal('단어를 찾지 못했어요','<div class="empty">글자가 작거나 흐리면 인식이 어려워요.<br>단어와 뜻이 함께 보이도록 밝고 선명하게 다시 촬영해 주세요.</div>',button('확인','close-modal','btn'))}
+  else openOcrReview(words,b.id);
+ }catch(err){toast(err?.message||'사진을 분석하지 못했어요.')}
+ finally{if(worker){try{await worker.terminate()}catch(e){}}}
 }
 function updateMark(id,mark){const b=bookById(activeBook)||state.books.find(x=>x.words.some(w=>w.id===id));const w=b?.words.find(x=>x.id===id);if(!w)return;w.mark=w.mark===mark?'':mark;save();renderBookDetail()}
 function openBookOptions(){openModal('단어장 관리','<div class="settingrow"><div><b>단어장 CSV 내보내기</b><small>현재 단어장을 파일로 저장</small></div>'+button('내보내기','export-csv','btn soft small')+'</div><div class="settingrow"><div><b>CSV 가져오기</b><small>현재 단어장에 단어 추가</small></div>'+button('가져오기','import-csv','btn soft small')+'</div><div class="settingrow"><div><b>단어장 삭제</b><small class="dangertext">이 단어장과 단어가 삭제됩니다.</small></div>'+button('삭제','delete-book','btn danger small')+'</div>')}
@@ -195,6 +264,8 @@ function handleAction(a,el){
  if(a==='new-book'){newBook();return}
  if(a==='save-book'){const name=$('#bookName').value.trim();if(!name){toast('단어장 이름을 입력해 주세요.');return}const b={id:uid(),name,language:$('#bookLang').value,description:$('#bookDesc').value.trim(),created:today(),words:[]};state.books.push(b);activeBook=b.id;state.selectedBook=b.id;save();closeModal();openBook(b.id);return}
  if(a==='open-book'){bookFilter='all';wordQuery='';openBook(id);return}
+ if(a==='scan-photo'){if(!bookById(activeBook)){toast('먼저 단어장을 선택해 주세요.');return}$('#ocrFile').click();return}
+ if(a==='save-ocr-words'){saveOcrWords();return}
  if(a==='add-word'){addWord();return}
  if(a==='edit-word'){addWord(id);return}
  if(a==='save-word'){saveWord();return}
@@ -245,6 +316,7 @@ $('#quickTheme').onclick=()=>{state.settings.theme=state.settings.theme==='dark'
 $('#quickSearch').onclick=()=>{const q=prompt('검색할 단어나 뜻을 입력하세요.');if(!q)return;const results=allWords().filter(w=>(w.term+' '+w.meaning).toLowerCase().includes(q.toLowerCase())).slice(0,30);openModal('검색 결과','<p class="note">'+results.length+'개 결과</p>'+(results.map(w=>'<div class="wordrow"><div class="wordmain"><b>'+esc(w.term)+'</b><p>'+esc(w.meaning)+'</p></div><span class="pill">'+esc(w.bookName)+'</span></div>').join('')||'<div class="empty">검색 결과가 없습니다.</div>'),button('닫기','close-modal','btn ghost'))};
 $('#main').addEventListener('change',e=>{const id=e.target.id,s=state.settings;if(id==='dailyNew')s.dailyNew=Math.max(1,Number(e.target.value)||20);if(id==='maxReview')s.maxReview=Math.max(1,Number(e.target.value)||100);if(id==='maxInterval')s.maxInterval=Math.max(1,Number(e.target.value)||180);if(id==='reminderTime')s.reminderTime=e.target.value;if(id==='voiceRate')s.voiceRate=Number(e.target.value);if(id==='strict')s.strict=e.target.checked;if(id==='quizDirection')s.quizDirection=e.target.value;if(id==='timeLimit')s.timeLimit=Number(e.target.value);if(id==='theme')s.theme=e.target.value;save();if(id==='theme')render()});
 $('#importFile').addEventListener('change',e=>{const file=e.target.files[0];if(file)onImportFile(file,e.target.dataset.kind);e.target.value=''});
+$('#ocrFile').addEventListener('change',e=>{const files=Array.from(e.target.files||[]);e.target.value='';if(files.length)scanPhotos(files)});
 $('#modalRoot').addEventListener('change',e=>{if(e.target.id==='wordImageFile'){const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const scale=Math.min(1,700/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);$('#w_image').value=c.toDataURL('image/jpeg',.78);toast('사진을 추가했어요.')};img.onerror=()=>toast('이미지를 불러오지 못했어요.');img.src=reader.result};reader.readAsDataURL(file)}});
 if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
 render();
