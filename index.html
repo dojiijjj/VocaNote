@@ -288,7 +288,8 @@ function installDeck(i){const decks=[['영어 기본 표현','영어','apple,사
 function notify(){if(!('Notification'in window)){toast('이 브라우저는 알림을 지원하지 않아요.');return}Notification.requestPermission().then(p=>{if(p==='granted'){const due=allWords().filter(w=>w.lastReview&&isDue(w)).length;new Notification('VocaNote 학습 알림',{body:'오늘 복습할 단어가 '+due+'개 있어요.'});toast('알림 권한을 허용했어요.')}else toast('알림 권한이 허용되지 않았어요.')})}
 function handleAction(a,el){
  const id=el.dataset.id,value=el.dataset.value;
- if(a==='quick-save'){saveQuickWord();return}\n if(a==='meaning-add'){const wrap=$('#quickMeanings');if(wrap){const input=document.createElement('input');input.className='field quickinput quickmeaning';input.autocomplete='off';input.placeholder='추가 뜻';input.setAttribute('aria-label','추가 뜻');wrap.append(input);input.focus()}return}
+ if(a==='quick-save'){saveQuickWord();return}
+ if(a==='meaning-add'){const wrap=$('#quickMeanings');if(wrap){const input=document.createElement('input');input.className='field quickinput quickmeaning';input.autocomplete='off';input.placeholder='추가 뜻';input.setAttribute('aria-label','추가 뜻');wrap.append(input);input.focus()}return}
  if(a==='goto-books'){setScreen('books');return}
  if(a==='new-book'){newBook();return}
  if(a==='save-book'){const name=$('#bookName').value.trim();if(!name){toast('단어장 이름을 입력해 주세요.');return}const b={id:uid(),name,language:$('#bookLang').value,description:$('#bookDesc').value.trim(),created:today(),words:[]};state.books.push(b);activeBook=b.id;state.selectedBook=b.id;save();closeModal();openBook(b.id);return}
