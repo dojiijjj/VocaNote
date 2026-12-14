@@ -23,7 +23,7 @@ body{background:#000!important;color:#fff!important}
 .poschoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:2px}
 .poschoice{height:48px;border:1px solid #454545;border-radius:12px;background:#111;color:#fff;font-size:14px;font-weight:750}
 .poschoice.selected{background:#fff;color:#000;border-color:#fff}
-#modalRoot,#quizRoot{display:none!important}
+#modalRoot{display:block!important}#quizRoot{display:none!important}
 
 /* Simple screen layout and reliable touch feedback */
 body{padding-bottom:0!important}
@@ -339,7 +339,7 @@ function renderSettings(){
 }
 function openModal(title,body,buttonsHtml){if(!$('#modalRoot').innerHTML)pushAppHistory('modal');$('#modalRoot').innerHTML='<div class="modalback" data-action="close-modal"><div class="modal" onclick="event.stopPropagation()"><div class="modalhead"><h3>'+title+'</h3><button class="round" data-action="close-modal">✕</button></div>'+body+(buttonsHtml?'<div class="modalfoot">'+buttonsHtml+'</div>':'')+'</div></div>'}
 function closeModal(){if(!$('#modalRoot').innerHTML)return;$('#modalRoot').innerHTML='';if(history.state?.vocaNote&&history.state.layer==='modal')history.replaceState({vocaNote:true,screen,layer:'screen'},'',location.href)}
-function newBook(){openModal('새 단어장 만들기','<div class="formgroup"><label>단어장 이름</label><input class="field" id="bookName" placeholder="예: 수능 필수 영단어"></div><div class="formgroup"><label>학습 언어</label><select class="field" id="bookLang"><option>영어</option><option>일본어</option><option>중국어</option><option>한국어</option><option>기타</option></select></div><div class="formgroup"><label>설명</label><input class="field" id="bookDesc" placeholder="단어장에 대한 설명"></div>',button('취소','close-modal','btn ghost')+button('만들기','save-book','btn'))}
+function newBook(){openModal('새 단어장 만들기','<div class="formgroup"><label>단어장 이름</label><input class="field" id="bookName" placeholder="예: 수능 필수 영단어"></div><div class="formgroup"><label>학습 언어</label><select class="field" id="bookLang"><option>영어</option><option>일본어</option><option>중국어</option><option>한국어</option><option>기타</option></select></div>',button('취소','close-modal','btn ghost')+button('만들기','save-book','btn'))}
 function saveQuickWord(){
  const termInput=$('#quickTerm');
  const meanings=Array.from(document.querySelectorAll('#quickMeanings .quickmeaning')).map(input=>(input.value||'').trim()).filter(Boolean);
@@ -581,7 +581,7 @@ function handleAction(a,el){
  if(a==='new-book'){newBook();return}
  if(a==='select-home-book'){if(bookById(id)){activeBook=id;state.selectedBook=id;save();renderHome()}return}
  if(a==='rename-home-book'){const b=bookById(activeBook);if(!b)return;const name=prompt('새 단어장 이름을 입력해 주세요.',b.name);if(name===null)return;const trimmed=name.trim();if(!trimmed){toast('단어장 이름을 입력해 주세요.');return}b.name=trimmed;save();renderHome();toast('단어장 이름을 변경했어요.');return}
- if(a==='save-book'){const name=$('#bookName').value.trim();if(!name){toast('단어장 이름을 입력해 주세요.');return}const b={id:uid(),name,language:$('#bookLang').value,description:$('#bookDesc').value.trim(),created:today(),words:[]};state.books.push(b);activeBook=b.id;state.selectedBook=b.id;save();closeModal();openBook(b.id);return}
+ if(a==='save-book'){const name=$('#bookName').value.trim();if(!name){toast('단어장 이름을 입력해 주세요.');return}const b={id:uid(),name,language:$('#bookLang').value,description:'',created:today(),words:[]};state.books.push(b);activeBook=b.id;state.selectedBook=b.id;save();closeModal();openBook(b.id);return}
  if(a==='open-book'){bookFilter='all';wordQuery='';openBook(id);return}
  if(a==='scan-photo'){if(!bookById(activeBook)){toast('먼저 단어장을 선택해 주세요.');return}$('#ocrFile').click();return}
  if(a==='save-ocr-words'){saveOcrWords();return}
