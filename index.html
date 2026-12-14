@@ -309,7 +309,7 @@ function renderBookDetail(){
 function memorizedCountOn(date){
  const ids=new Set();
  state.memorizeHistory.forEach(h=>{
-  if(h.date===date&&h.mark==='known')ids.add((h.bookId||'')+':'+(h.wordId||h.term||''));
+  if(h.date===date&&(h.mark==='known'||h.mark==='unknown'))ids.add((h.bookId||'')+':'+(h.wordId||h.term||''));
  });
  return ids.size;
 }
