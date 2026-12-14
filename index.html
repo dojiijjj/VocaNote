@@ -141,7 +141,7 @@ function renderHome(){
  '<div class="poschoices" aria-label="품사 선택">'+
  ['동사','명사','형용사','부사'].map(p=>'<button type="button" class="poschoice '+(quickPos===p?'selected':'')+'" data-pos="'+p+'" aria-pressed="'+(quickPos===p)+'">'+p+'</button>').join('')+
  '</div>'+
- '<button class="btn quicksubmit" data-action="quick-save">추가</button>'+
+ '<button type="button" class="btn quicksubmit" data-action="quick-save">추가</button>'+
  '<button type="button" class="bookhome" data-action="goto-books">단어장</button>'+
  '</section>';
  const term=$('#quickTerm');if(term)term.focus({preventScroll:true});
@@ -191,7 +191,7 @@ function newBook(){openModal('새 단어장 만들기','<div class="formgroup"><
 function saveQuickWord(){
  const b=bookById(activeBook);if(!b){toast('단어장을 준비하지 못했어요.');return}
  const term=$('#quickTerm')?.value.trim()||'';
- const meanings=$('#quickMeanings .quickmeaning').map(x=>x.value.trim()).filter(Boolean);
+ const meanings=$$('#quickMeanings .quickmeaning').map(x=>x.value.trim()).filter(Boolean);
  if(!term||!meanings.length){toast('단어 스펠링과 뜻을 하나 이상 입력해 주세요.');return}
  const meaning=meanings.join(' / ');
  b.words.push({id:uid(),term,meaning,meanings,pos:quickPos,pronunciation:'',synonyms:'',antonyms:'',image:'',example:'',explanation:'',created:today(),due:today(),stability:1,difficulty:5,reps:0,interval:0,mark:'',lastReview:''});
@@ -449,7 +449,7 @@ window.addEventListener('popstate',e=>{
  screen=target;
  render();
 });
-document.addEventListener('click',e=>{const pos=e.target.closest('[data-pos]');if(pos){quickPos=pos.dataset.pos;$('[data-pos]').forEach(x=>{const on=x.dataset.pos===quickPos;x.classList.toggle('selected',on);x.setAttribute('aria-pressed',String(on))});return}const memOrder=e.target.closest('[data-mem-order]');if(memOrder){memorizeOrder=memOrder.dataset.memOrder;renderMemorizeSetup();return}const memFilter=e.target.closest('[data-mem-filter]');if(memFilter){memorizeFilter=memFilter.dataset.memFilter;renderMemorizeSetup();return}const nav=e.target.closest('[data-screen]');if(nav){setScreen(nav.dataset.screen);return}const el=e.target.closest('[data-action]');if(el)handleAction(el.dataset.action,el)});
+document.addEventListener('click',e=>{const pos=e.target.closest('[data-pos]');if(pos){quickPos=pos.dataset.pos;$$('[data-pos]').forEach(x=>{const on=x.dataset.pos===quickPos;x.classList.toggle('selected',on);x.setAttribute('aria-pressed',String(on))});return}const memOrder=e.target.closest('[data-mem-order]');if(memOrder){memorizeOrder=memOrder.dataset.memOrder;renderMemorizeSetup();return}const memFilter=e.target.closest('[data-mem-filter]');if(memFilter){memorizeFilter=memFilter.dataset.memFilter;renderMemorizeSetup();return}const nav=e.target.closest('[data-screen]');if(nav){setScreen(nav.dataset.screen);return}const el=e.target.closest('[data-action]');if(el)handleAction(el.dataset.action,el)});
 document.addEventListener('input',e=>{if(e.target.id==='wordSearch'){wordQuery=e.target.value;const pos=e.target.selectionStart;renderBookDetail();const x=$('#wordSearch');x.focus();x.setSelectionRange(pos,pos);return}if(e.target.id==='memStart'){memorizeStart=Math.max(1,Number(e.target.value)||1);return}if(e.target.id==='memEnd'){memorizeEnd=Math.max(1,Number(e.target.value)||1);return}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('quickmeaning')){e.preventDefault();saveQuickWord();return}if(e.key==='Enter'&&e.target.id==='typeAnswer'){e.preventDefault();checkTyping()}});
 $('#quickTheme').onclick=()=>{state.settings.theme=state.settings.theme==='dark'?'light':'dark';save();render()};
