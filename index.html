@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101a35">
+<meta name="theme-color" content="#000000">
 <meta name="description" content="개인용 단어장과 간격 반복 학습 앱">
 <link rel="manifest" href="./manifest.webmanifest">
 <title>VocaNote · 나만의 단어장</title>
@@ -19,7 +19,7 @@ body{background:#000!important;color:#fff!important}
 .quickadd{width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px;padding-top:min(14vh,110px)}
 .quickinput{width:100%;height:58px!important;box-sizing:border-box;background:#111!important;color:#fff!important;border:1px solid #383838!important;border-radius:14px!important;font-size:17px!important;padding:0 16px!important}
 .quickinput::placeholder{color:#888!important}
-.quicksubmit{width:100%;height:54px;border-radius:14px;font-size:16px;background:#fff!important;color:#000!important;margin-top:2px}
+.quickmeanings{display:flex;flex-direction:column;gap:10px}.meaningadd{align-self:flex-start;border:0;background:transparent;color:#bbb;font-size:13px;font-weight:700;padding:2px 4px}.bookhome{width:100%;height:48px;border:1px solid #444;border-radius:13px;background:#111;color:#fff;font-size:14px;font-weight:750;margin-top:8px}.quicksubmit{width:100%;height:54px;border-radius:14px;font-size:16px;background:#fff!important;color:#000!important;margin-top:2px}
 .poschoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:2px}
 .poschoice{height:48px;border:1px solid #454545;border-radius:12px;background:#111;color:#fff;font-size:14px;font-weight:750}
 .poschoice.selected{background:#fff;color:#000;border-color:#fff}
@@ -75,11 +75,14 @@ function renderHome(){
  if(!bookById(activeBook)){activeBook=state.books[0].id;state.selectedBook=activeBook;save()}
  $('#main').innerHTML='<section class="quickadd">'+
  '<input class="field quickinput" id="quickTerm" autocomplete="off" placeholder="단어 스펠링" aria-label="단어 스펠링">'+
- '<input class="field quickinput" id="quickMeaning" autocomplete="off" placeholder="단어 뜻" aria-label="단어 뜻">'+
- '<button class="btn quicksubmit" data-action="quick-save">추가</button>'+
+ '<div id="quickMeanings" class="quickmeanings"><input class="field quickinput quickmeaning" autocomplete="off" placeholder="단어 뜻" aria-label="단어 뜻"></div>'+
+ '<button type="button" class="meaningadd" data-action="meaning-add">+ 뜻 추가</button>'+
  '<div class="poschoices" aria-label="품사 선택">'+
  ['동사','명사','형용사','부사'].map(p=>'<button type="button" class="poschoice '+(quickPos===p?'selected':'')+'" data-pos="'+p+'" aria-pressed="'+(quickPos===p)+'">'+p+'</button>').join('')+
- '</div></section>';
+ '</div>'+
+ '<button class="btn quicksubmit" data-action="quick-save">추가</button>'+
+ '<button type="button" class="bookhome" data-action="goto-books">단어장</button>'+
+ '</section>';
  const term=$('#quickTerm');if(term)term.focus({preventScroll:true});
 }function renderUpcoming(words){const upcoming=words.filter(w=>w.due).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,5);if(!upcoming.length)return '<div class="empty">복습 일정이 아직 없어요.<br>단어를 학습하면 다음 복습일이 자동으로 정해져요.</div>';return upcoming.map(w=>'<div class="wordrow"><div class="wordmain"><b>'+esc(w.term)+'</b><p>'+esc(w.meaning)+'</p></div><span class="pill">'+dateLabel(w.due)+'</span></div>').join('')}
 function renderBooks(){
@@ -121,10 +124,12 @@ function closeModal(){if(!$('#modalRoot').innerHTML)return;$('#modalRoot').inner
 function newBook(){openModal('새 단어장 만들기','<div class="formgroup"><label>단어장 이름</label><input class="field" id="bookName" placeholder="예: 수능 필수 영단어"></div><div class="formgroup"><label>학습 언어</label><select class="field" id="bookLang"><option>영어</option><option>일본어</option><option>중국어</option><option>한국어</option><option>기타</option></select></div><div class="formgroup"><label>설명</label><input class="field" id="bookDesc" placeholder="단어장에 대한 설명"></div>',button('취소','close-modal','btn ghost')+button('만들기','save-book','btn'))}
 function saveQuickWord(){
  const b=bookById(activeBook);if(!b){toast('단어장을 준비하지 못했어요.');return}
- const term=$('#quickTerm')?.value.trim()||'',meaning=$('#quickMeaning')?.value.trim()||'';
- if(!term||!meaning){toast('단어 스펠링과 뜻을 모두 입력해 주세요.');return}
- b.words.push({id:uid(),term,meaning,pos:quickPos,pronunciation:'',synonyms:'',antonyms:'',image:'',example:'',explanation:'',created:today(),due:today(),stability:1,difficulty:5,reps:0,interval:0,mark:'',lastReview:''});
- save();$('#quickTerm').value='';$('#quickMeaning').value='';$('#quickTerm').focus({preventScroll:true});toast('단어를 추가했어요.');
+ const term=$('#quickTerm')?.value.trim()||'';
+ const meanings=$('#quickMeanings .quickmeaning').map(x=>x.value.trim()).filter(Boolean);
+ if(!term||!meanings.length){toast('단어 스펠링과 뜻을 하나 이상 입력해 주세요.');return}
+ const meaning=meanings.join(' / ');
+ b.words.push({id:uid(),term,meaning,meanings,pos:quickPos,pronunciation:'',synonyms:'',antonyms:'',image:'',example:'',explanation:'',created:today(),due:today(),stability:1,difficulty:5,reps:0,interval:0,mark:'',lastReview:''});
+ save();$('#quickTerm').value='';$('#quickMeanings').innerHTML='<input class="field quickinput quickmeaning" autocomplete="off" placeholder="단어 뜻" aria-label="단어 뜻">';$('#quickTerm').focus({preventScroll:true});toast('단어장에 저장했어요.');
 }
 function addWord(id){
  const b=bookById(activeBook);const w=id?b?.words.find(x=>x.id===id):null;
@@ -283,7 +288,7 @@ function installDeck(i){const decks=[['영어 기본 표현','영어','apple,사
 function notify(){if(!('Notification'in window)){toast('이 브라우저는 알림을 지원하지 않아요.');return}Notification.requestPermission().then(p=>{if(p==='granted'){const due=allWords().filter(w=>w.lastReview&&isDue(w)).length;new Notification('VocaNote 학습 알림',{body:'오늘 복습할 단어가 '+due+'개 있어요.'});toast('알림 권한을 허용했어요.')}else toast('알림 권한이 허용되지 않았어요.')})}
 function handleAction(a,el){
  const id=el.dataset.id,value=el.dataset.value;
- if(a==='quick-save'){saveQuickWord();return}
+ if(a==='quick-save'){saveQuickWord();return}\n if(a==='meaning-add'){const wrap=$('#quickMeanings');if(wrap){const input=document.createElement('input');input.className='field quickinput quickmeaning';input.autocomplete='off';input.placeholder='추가 뜻';input.setAttribute('aria-label','추가 뜻');wrap.append(input);input.focus()}return}
  if(a==='goto-books'){setScreen('books');return}
  if(a==='new-book'){newBook();return}
  if(a==='save-book'){const name=$('#bookName').value.trim();if(!name){toast('단어장 이름을 입력해 주세요.');return}const b={id:uid(),name,language:$('#bookLang').value,description:$('#bookDesc').value.trim(),created:today(),words:[]};state.books.push(b);activeBook=b.id;state.selectedBook=b.id;save();closeModal();openBook(b.id);return}
@@ -342,7 +347,7 @@ window.addEventListener('popstate',e=>{
 });
 document.addEventListener('click',e=>{const pos=e.target.closest('[data-pos]');if(pos){quickPos=pos.dataset.pos;$('[data-pos]').forEach(x=>{const on=x.dataset.pos===quickPos;x.classList.toggle('selected',on);x.setAttribute('aria-pressed',String(on))});return}const nav=e.target.closest('[data-screen]');if(nav){setScreen(nav.dataset.screen);return}const el=e.target.closest('[data-action]');if(el)handleAction(el.dataset.action,el)});
 document.addEventListener('input',e=>{if(e.target.id==='wordSearch'){wordQuery=e.target.value;const pos=e.target.selectionStart;renderBookDetail();const x=$('#wordSearch');x.focus();x.setSelectionRange(pos,pos)}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='quickMeaning'){e.preventDefault();saveQuickWord();return}if(e.key==='Enter'&&e.target.id==='typeAnswer'){e.preventDefault();checkTyping()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('quickmeaning')){e.preventDefault();saveQuickWord();return}if(e.key==='Enter'&&e.target.id==='typeAnswer'){e.preventDefault();checkTyping()}});
 $('#quickTheme').onclick=()=>{state.settings.theme=state.settings.theme==='dark'?'light':'dark';save();render()};
 $('#quickSearch').onclick=()=>{const q=prompt('검색할 단어나 뜻을 입력하세요.');if(!q)return;const results=allWords().filter(w=>(w.term+' '+w.meaning).toLowerCase().includes(q.toLowerCase())).slice(0,30);openModal('검색 결과','<p class="note">'+results.length+'개 결과</p>'+(results.map(w=>'<div class="wordrow"><div class="wordmain"><b>'+esc(w.term)+'</b><p>'+esc(w.meaning)+'</p></div><span class="pill">'+esc(w.bookName)+'</span></div>').join('')||'<div class="empty">검색 결과가 없습니다.</div>'),button('닫기','close-modal','btn ghost'))};
 $('#main').addEventListener('change',e=>{const id=e.target.id,s=state.settings;if(id==='dailyNew')s.dailyNew=Math.max(1,Number(e.target.value)||20);if(id==='maxReview')s.maxReview=Math.max(1,Number(e.target.value)||100);if(id==='maxInterval')s.maxInterval=Math.max(1,Number(e.target.value)||180);if(id==='reminderTime')s.reminderTime=e.target.value;if(id==='voiceRate')s.voiceRate=Number(e.target.value);if(id==='strict')s.strict=e.target.checked;if(id==='quizDirection')s.quizDirection=e.target.value;if(id==='timeLimit')s.timeLimit=Number(e.target.value);if(id==='theme')s.theme=e.target.value;save();if(id==='theme')render()});
