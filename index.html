@@ -578,7 +578,7 @@ function handleAction(a,el){
  if(a==='start-memorize'){startMemorize();return}
  if(a==='flip-memorize'){if(quiz&&quiz.mode==='memorize'){quiz.revealed=!quiz.revealed;renderQuiz()}return}
  if(a==='memorize-mark'){markMemorizeWord(value);return}
- if(a==='new-book'){newBook();return}
+ if(a==='new-book'){const raw=window.prompt('새 단어장 이름을 입력해 주세요.');if(raw===null)return;const name=raw.trim();if(!name){toast('단어장 이름을 입력해 주세요.');return}const b={id:uid(),name,language:'',description:'',created:today(),words:[]};state.books.push(b);activeBook=b.id;state.selectedBook=b.id;save();openBook(b.id);return}
  if(a==='select-home-book'){if(bookById(id)){activeBook=id;state.selectedBook=id;save();renderHome()}return}
  if(a==='rename-home-book'){const b=bookById(activeBook);if(!b)return;const name=prompt('새 단어장 이름을 입력해 주세요.',b.name);if(name===null)return;const trimmed=name.trim();if(!trimmed){toast('단어장 이름을 입력해 주세요.');return}b.name=trimmed;save();renderHome();toast('단어장 이름을 변경했어요.');return}
  if(a==='save-book'){const input=$('#bookName');const name=(input?.value||'').trim();if(!name){toast('단어장 이름을 입력해 주세요.');input?.focus();return}const b={id:uid(),name,language:'',description:'',created:today(),words:[]};state.books.push(b);activeBook=b.id;state.selectedBook=b.id;save();closeModal();openBook(b.id);return}
