@@ -24,6 +24,24 @@ body{background:#000!important;color:#fff!important}
 .poschoice{height:48px;border:1px solid #454545;border-radius:12px;background:#111;color:#fff;font-size:14px;font-weight:750}
 .poschoice.selected{background:#fff;color:#000;border-color:#fff}
 #modalRoot,#quizRoot{display:none!important}
+
+/* Balanced, minimal word library */
+.wordlibrary{width:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:15px;padding-top:2px}
+.wordlibrary-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px}
+.backtoadd{border:0;background:transparent;color:#cfcfcf;font-size:14px;font-weight:700;padding:8px 0}
+.wordcount{flex:none;color:#999;font-size:12px;font-weight:650}
+.wordlibrary-title{margin:0;color:#fff;font-size:25px;font-weight:850;letter-spacing:-.7px;line-height:1.2}
+.wordsearch{height:50px;background:#111!important;color:#fff!important;border:1px solid #333!important;border-radius:13px!important;padding:0 15px!important}
+.wordlist{width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.wordentry{width:100%;min-width:0;min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:13px;padding:15px 16px;border:1px solid #303030;border-radius:15px;background:#101010;color:#fff;text-align:left;box-shadow:none}
+.wordentrymain{min-width:0;flex:1;display:flex;flex-direction:column;gap:6px}
+.wordentrytop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.wordentrytop b{font-size:16px;line-height:1.35;font-weight:800;overflow-wrap:anywhere}
+.wordpos{flex:none;padding:3px 7px;border:1px solid #404040;border-radius:7px;color:#bbb;font-size:10px;font-weight:700}
+.wordentrymeaning{display:block;color:#c6c6c6;font-size:14px;line-height:1.5;overflow-wrap:anywhere;white-space:normal}
+.wordentryedit{flex:none;color:#777;font-size:22px;line-height:1}
+.wordentry:active{background:#181818}
+@media(min-width:680px){.wordlibrary{max-width:560px}.wordentry{padding:17px 18px}}
 </style>
 </head>
 <body>
@@ -86,15 +104,16 @@ function renderHome(){
  const term=$('#quickTerm');if(term)term.focus({preventScroll:true});
 }function renderUpcoming(words){const upcoming=words.filter(w=>w.due).sort((a,b)=>a.due.localeCompare(b.due)).slice(0,5);if(!upcoming.length)return '<div class="empty">복습 일정이 아직 없어요.<br>단어를 학습하면 다음 복습일이 자동으로 정해져요.</div>';return upcoming.map(w=>'<div class="wordrow"><div class="wordmain"><b>'+esc(w.term)+'</b><p>'+esc(w.meaning)+'</p></div><span class="pill">'+dateLabel(w.due)+'</span></div>').join('')}
 function renderBooks(){
- const list=state.books.map(b=>'<div class="bookcard" data-action="open-book" data-id="'+b.id+'"><div class="bookicon">📘</div><div class="bookinfo"><b>'+esc(b.name)+'</b><small>'+b.words.length+'개 단어 · '+esc(b.language)+'</small><div class="progress"><i style="width:'+pct(b.words.filter(w=>w.mark==='known').length,b.words.length)+'%"></i></div></div><span class="pill">열기 ›</span></div>').join('');
- $('#main').innerHTML='<div class="eyebrow">MY LIBRARY</div><h1 class="h1">나의 단어장</h1><p class="sub">과목이나 시험별로 단어장을 나눠 관리하세요.</p><div class="toolbar">'+button('+ 새 단어장','new-book')+'</div><div class="bookgrid">'+(list||'<div class="empty">만든 단어장이 없습니다.</div>')+'</div>';
+ if(!state.books.length){const b={id:uid(),name:'나의 단어장',language:'영어',description:'',created:today(),words:[]};state.books.push(b);activeBook=b.id;state.selectedBook=activeBook;save()}
+ if(!bookById(activeBook)){activeBook=state.books[0].id;state.selectedBook=activeBook;save()}
+ renderBookDetail();
 }
 function openBook(id){activeBook=id;state.selectedBook=id;save();const b=bookById(id);if(!b)return;screen='book-detail';pushAppHistory('screen');renderBookDetail()}
 function renderBookDetail(){
- const b=bookById(activeBook);if(!b){setScreen('books');return}
- const words=b.words.filter(w=>(bookFilter==='all'||w.mark===bookFilter)&&(!wordQuery||[w.term,w.meaning,w.example,w.synonyms].join(' ').toLowerCase().includes(wordQuery.toLowerCase())));
- const rows=words.map(w=>'<div class="wordrow">'+(w.image?'<img class="wordthumb" src="'+esc(w.image)+'" alt="">':'')+'<div class="wordmain" data-action="edit-word" data-id="'+w.id+'"><b>'+esc(w.term)+' '+(w.pronunciation?'<small class="muted">/'+esc(w.pronunciation)+'/</small>':'')+'</b><p>'+esc(w.meaning)+' '+(w.pos?'<span class="pill">'+esc(w.pos)+'</span>':'')+'</p><small class="muted">다음 복습 '+dateLabel(w.due)+' · 예상 기억률 '+recallRate(w)+'%</small></div><div class="wordactions"><button class="round '+(w.mark==='known'?'markknown':'')+'" title="아는 단어" data-action="mark-known" data-id="'+w.id+'">✓</button><button class="round '+(w.mark==='unknown'?'markunknown':'')+'" title="모르는 단어" data-action="mark-unknown" data-id="'+w.id+'">?</button><button class="round '+(w.mark==='star'?'markknown':'')+'" title="즐겨찾기" data-action="mark-star" data-id="'+w.id+'">☆</button><button class="round" data-action="edit-word" data-id="'+w.id+'">✎</button></div></div>').join('');
- $('#main').innerHTML='<div class="toolbar"><button class="linkbtn" data-action="goto-books">‹ 단어장</button><span class="pill">'+b.words.length+'개</span></div><div class="eyebrow">'+esc(b.language)+'</div><h1 class="h1">'+esc(b.name)+'</h1><p class="sub">'+esc(b.description||'나만의 단어 모음')+'</p><div class="toolbar">'+button('+ 단어 추가','add-word')+button('퀴즈','study','btn soft')+button('모르는 단어','quiz-unknown','btn ghost small')+button('사진에서 추가','scan-photo','btn soft small')+button('CSV','export-csv','btn ghost small')+'<button class="btn ghost small" data-action="book-options">•••</button></div><input class="field" id="wordSearch" placeholder="단어 또는 뜻 검색" value="'+esc(wordQuery)+'"><div class="tabs" style="margin:12px 0"><button class="tab '+(bookFilter==='all'?'active':'')+'" data-action="filter" data-value="all">전체</button><button class="tab '+(bookFilter==='unknown'?'active':'')+'" data-action="filter" data-value="unknown">모르는 단어</button><button class="tab '+(bookFilter==='known'?'active':'')+'" data-action="filter" data-value="known">아는 단어</button><button class="tab '+(bookFilter==='star'?'active':'')+'" data-action="filter" data-value="star">즐겨찾기</button></div>'+ (rows||'<div class="empty">표시할 단어가 없어요.<br>단어 추가 버튼으로 시작해 보세요.</div>');
+ const b=bookById(activeBook);if(!b){setScreen('home');return}
+ const words=b.words.filter(w=>!wordQuery||[w.term,w.meaning,w.pos].join(' ').toLowerCase().includes(wordQuery.toLowerCase()));
+ const rows=words.map(w=>'<button type="button" class="wordentry" data-action="edit-word" data-id="'+w.id+'"><span class="wordentrymain"><span class="wordentrytop"><b>'+esc(w.term)+'</b>'+(w.pos?'<span class="wordpos">'+esc(w.pos)+'</span>':'')+'</span><span class="wordentrymeaning">'+esc(w.meaning)+'</span></span><span class="wordentryedit" aria-hidden="true">›</span></button>').join('');
+ $('#main').innerHTML='<section class="wordlibrary"><div class="wordlibrary-head"><button type="button" class="backtoadd" data-action="goto-home">‹ 단어 추가</button><span class="wordcount">'+b.words.length+'개 단어</span></div><h1 class="wordlibrary-title">단어장</h1><input class="field wordsearch" id="wordSearch" placeholder="단어 또는 뜻 검색" value="'+esc(wordQuery)+'"><div class="wordlist">'+(rows||'<div class="empty">아직 저장된 단어가 없어요.</div>')+'</div></section>';
 }
 function renderCalendar(){
  const y=calCursor.getFullYear(),m=calCursor.getMonth(),first=new Date(y,m,1),days=new Date(y,m+1,0).getDate(),offset=first.getDay();
@@ -291,6 +310,7 @@ function handleAction(a,el){
  if(a==='quick-save'){saveQuickWord();return}
  if(a==='meaning-add'){const wrap=$('#quickMeanings');if(wrap){const input=document.createElement('input');input.className='field quickinput quickmeaning';input.autocomplete='off';input.placeholder='추가 뜻';input.setAttribute('aria-label','추가 뜻');wrap.append(input);input.focus()}return}
  if(a==='goto-books'){setScreen('books');return}
+ if(a==='goto-home'){wordQuery='';setScreen('home');return}
  if(a==='new-book'){newBook();return}
  if(a==='save-book'){const name=$('#bookName').value.trim();if(!name){toast('단어장 이름을 입력해 주세요.');return}const b={id:uid(),name,language:$('#bookLang').value,description:$('#bookDesc').value.trim(),created:today(),words:[]};state.books.push(b);activeBook=b.id;state.selectedBook=b.id;save();closeModal();openBook(b.id);return}
  if(a==='open-book'){bookFilter='all';wordQuery='';openBook(id);return}
