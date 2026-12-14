@@ -65,6 +65,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .wordpos{flex:none;padding:3px 7px;border:1px solid #404040;border-radius:7px;color:#bbb;font-size:10px;font-weight:700}
 .wordentrymeaning{display:block;color:#c6c6c6;font-size:14px;line-height:1.5;overflow-wrap:anywhere;white-space:normal}
 .wordentryedit{flex:none;color:#777;font-size:22px;line-height:1}
+.word-memorize-count{flex:none;min-width:36px;text-align:right;color:#aaa;font-size:12px;font-weight:750;white-space:nowrap}
 .wordentry:active{background:#181818}
 @media(min-width:680px){.wordlibrary{max-width:560px}.wordentry{padding:17px 18px}}
 
@@ -288,7 +289,7 @@ function renderBookDetail(){
  const selectedCount=b.words.filter(w=>selectedDeleteIds.has(w.id)).length;
  const rows=words.map(w=>{
   const selected=selectedDeleteIds.has(w.id);
-  return '<button type="button" class="wordentry '+(w.mark==='unknown'?'wordentry-unknown ':'')+(deleteMode&&selected?'wordentry-delete-selected':'')+'" data-action="'+(deleteMode?'toggle-delete-word':'edit-word')+'" data-id="'+w.id+'" '+(deleteMode?'aria-pressed="'+(selected?'true':'false')+'"':'')+'>'+(deleteMode?'<span class="deletecheck" aria-hidden="true">'+(selected?'✓':'')+'</span>':'')+'<span class="wordentrymain"><span class="wordentrytop"><b>'+esc(w.term)+'</b>'+(w.pos?'<span class="wordpos">'+esc(w.pos)+'</span>':'')+'</span><span class="wordentrymeaning">'+esc(w.meaning)+'</span></span></button>';
+  return '<button type="button" class="wordentry '+(w.mark==='unknown'?'wordentry-unknown ':'')+(deleteMode&&selected?'wordentry-delete-selected':'')+'" data-action="'+(deleteMode?'toggle-delete-word':'edit-word')+'" data-id="'+w.id+'" '+(deleteMode?'aria-pressed="'+(selected?'true':'false')+'"':'')+'>'+(deleteMode?'<span class="deletecheck" aria-hidden="true">'+(selected?'✓':'')+'</span>':'')+'<span class="wordentrymain"><span class="wordentrytop"><b>'+esc(w.term)+'</b>'+(w.pos?'<span class="wordpos">'+esc(w.pos)+'</span>':'')+'</span><span class="wordentrymeaning">'+esc(w.meaning)+'</span></span><span class="word-memorize-count">'+(Number(w.memorizeCount)||0)+'회</span></button>';
  }).join('');
  const allVisibleSelected=words.length>0&&words.every(w=>selectedDeleteIds.has(w.id));
  const bulkBar=deleteMode?'<div class="bulkdeletebar"><button type="button" class="bulkselect" data-action="select-all-delete">'+(allVisibleSelected?'선택 해제':'전체 선택')+'</button><span>'+selectedCount+'개 선택</span><button type="button" class="bulkremove" data-action="delete-selected-words" '+(selectedCount?'':'disabled')+'>선택 삭제</button></div>':'';
@@ -495,6 +496,7 @@ function startMemorize(){
 function markMemorizeWord(mark){
  if(!quiz||quiz.mode!=='memorize')return;
  const w=quiz.list[quiz.index];if(!w)return;
+ w.memorizeCount=(Number(w.memorizeCount)||0)+1;
  w.mark=mark;recordMemorizeResult(w,mark);save();
  if(mark==='known')quiz.knownCount++;else quiz.unknownCount++;
  if(quiz.index<quiz.list.length-1){quiz.index++;quiz.revealed=false;renderQuiz()}else finishMemorize();
