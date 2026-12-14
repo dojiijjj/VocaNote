@@ -123,6 +123,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .wordentry-delete-selected .deletecheck{background:#fff;border-color:#fff}
 .authbox{width:100%;max-width:460px;margin:12vh auto 0;display:flex;flex-direction:column;gap:13px}.authbox h1{font-size:25px;margin:0}.authbox p{color:#aaa;font-size:13px;line-height:1.6}.authmessage{min-height:20px}.accountbar{display:flex;justify-content:space-between;align-items:center;color:#888;font-size:11px;margin-bottom:2px}.accountbar button{border:1px solid #444;border-radius:9px;background:#111;color:#ddd;padding:7px 10px;font-size:11px}
 
+.quick-meaning-row{display:flex;flex-direction:column;gap:7px}.quick-meaning-pos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.quick-poschoice{height:36px;border:1px solid #414141;border-radius:10px;background:#111;color:#aaa;font-size:12px;font-weight:750}.quick-poschoice.selected{background:#fff;color:#000;border-color:#fff}.mem-pos-single{color:#aaa;font-size:12px;font-weight:750}.mem-single-reveal{width:100%;border:0;background:transparent;color:#fff;text-align:center;font:inherit;cursor:pointer}.mem-single-reveal.memcardhint{font-size:13px;color:#888}.mem-multi-card{justify-content:flex-start;gap:22px}.mem-meaning-list{width:100%;display:flex;flex-direction:column;gap:10px}.mem-meaning-row{width:100%;min-height:54px;display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:10px;padding:8px 11px;border:1px solid #414141;border-radius:12px;background:#080808;color:#fff;text-align:left}.mem-meaning-pos{color:#aaa;font-size:13px;font-weight:800}.mem-meaning-blank{min-height:36px;display:flex;align-items:center;padding:6px 10px;border:1px dashed #555;border-radius:8px;color:#eee;font-size:14px;line-height:1.4;overflow-wrap:anywhere}.mem-meaning-row:active{background:#242424}
 /* Show modal layer only while it contains a dialog. */
 #modalRoot:not(:empty){display:block!important}
 </style>
@@ -160,6 +161,18 @@ if(!Array.isArray(state.memorizeHistory))state.memorizeHistory=[];
 state.books.forEach(b=>{if(!Array.isArray(b.words))b.words=[]});
 let screen='home',selectedDate=today(),calCursor=new Date(),activeBook=state.selectedBook||state.books[0]?.id||null,bookFilter='all',wordQuery='',quiz=null,blinkTimer=null,quizTimer=null,searchOpen=false,pendingOcrWords=[],pendingOcrBookId=null;
 let quickPos='';
+let quickMeaningPos=[''];
+function meaningPosLabel(pos){return pos||'품사';}
+function quickMeaningRow(index){
+ const pos=quickMeaningPos[index]||'';
+ return '<div class="quick-meaning-row" data-meaning-row="'+index+'"><input type="text" class="field quickinput quickmeaning" lang="ko" inputmode="text" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="단어 뜻" aria-label="단어 뜻 '+(index+1)+'"><div class="quick-meaning-pos">'+['동사','명사','형용사','부사'].map(p=>'<button type="button" class="quick-poschoice '+(pos===p?'selected':'')+'" data-meaning-pos="'+p+'" data-meaning-index="'+index+'" aria-pressed="'+(pos===p?'true':'false')+'">'+p+'</button>').join('')+'</div></div>';
+}
+function meaningEntries(w){
+ if(Array.isArray(w?.meanings)&&w.meanings.length){
+  return w.meanings.map(item=>typeof item==='string'?{text:item,pos:w.pos||''}:{text:item.text||item.meaning||'',pos:item.pos||''}).filter(item=>item.text);
+ }
+ return (w?.meaning||'').split(' / ').filter(Boolean).map(text=>({text,pos:w?.pos||''}));
+}
 let deleteMode=false,selectedDeleteIds=new Set();
 let memorizeOrder='ordered',memorizeFilter='all',memorizeStart=1,memorizeEnd=1;
 function save(){
@@ -247,26 +260,23 @@ function renderHome(){
  '<button type="button" class="home-book-add" data-action="new-book">+ 단어장 추가</button>'+
  (bookById(activeBook)?'<button type="button" class="home-book-rename" data-action="rename-home-book">이름 변경</button>':'')+'</div>'+
  '<input type="text" class="field quickinput" id="quickTerm" lang="en" inputmode="text" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="단어 스펠링" aria-label="단어 스펠링">'+
- '<div id="quickMeanings" class="quickmeanings"><input type="text" class="field quickinput quickmeaning" lang="ko" inputmode="text" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="단어 뜻" aria-label="단어 뜻"></div>'+
+ '<div id="quickMeanings" class="quickmeanings">'+quickMeaningRow(0)+'</div>'+
  '<button type="button" class="meaningadd" data-action="meaning-add">+ 뜻 추가</button>'+
- '<div class="poschoices" aria-label="품사 선택">'+
- ['동사','명사','형용사','부사'].map(p=>'<button type="button" class="poschoice '+(quickPos===p?'selected':'')+'" data-quick-pos="'+p+'" aria-pressed="'+(quickPos===p?'true':'false')+'">'+p+'</button>').join('')+
- '</div>'+
  '<button type="button" id="quickSave" class="btn quicksubmit">추가</button>'+
  '<button type="button" id="quickBooks" class="bookhome quicknavbutton">단어장</button>'+
  '<button type="button" id="quickStats" class="bookhome quicknavbutton">통계</button>'+
  '</section>';
 
- // These controls use direct listeners, independent of document-level delegation.
- const posButtons=$$('#main [data-quick-pos]');
- posButtons.forEach(btn=>btn.addEventListener('click',()=>{
-  quickPos=btn.getAttribute('data-quick-pos')||'';
-  posButtons.forEach(choice=>{
-   const selected=choice===btn;
-   choice.classList.toggle('selected',selected);
-   choice.setAttribute('aria-pressed',selected?'true':'false');
+ // Per-meaning part-of-speech buttons use delegated listeners so added rows work too.
+ const meaningsWrap=$('#quickMeanings');
+ if(meaningsWrap)meaningsWrap.addEventListener('click',event=>{
+  const btn=event.target.closest('[data-meaning-pos]');if(!btn)return;
+  const index=Number(btn.dataset.meaningIndex),pos=btn.dataset.meaningPos;
+  quickMeaningPos[index]=pos;
+  meaningsWrap.querySelectorAll('[data-meaning-index="'+index+'"]').forEach(choice=>{
+   const selected=choice===btn;choice.classList.toggle('selected',selected);choice.setAttribute('aria-pressed',selected?'true':'false');
   });
- }));
+ });
  const saveButton=$('#quickSave');
  if(saveButton)saveButton.addEventListener('click',event=>{
   event.preventDefault();
@@ -342,7 +352,8 @@ function closeModal(){if(!$('#modalRoot').innerHTML)return;$('#modalRoot').inner
 function newBook(){openModal('새 단어장 만들기','<div class="formgroup"><label>단어장 이름</label><input class="field" id="bookName" placeholder="예: 수능 필수 영단어" autocomplete="off"></div>',button('취소','close-modal','btn ghost')+button('만들기','save-book','btn'))}
 function saveQuickWord(){
  const termInput=$('#quickTerm');
- const meanings=Array.from(document.querySelectorAll('#quickMeanings .quickmeaning')).map(input=>(input.value||'').trim()).filter(Boolean);
+ const meaningInputs=Array.from(document.querySelectorAll('#quickMeanings .quick-meaning-row'));
+ const meanings=meaningInputs.map((row,index)=>({text:(row.querySelector('.quickmeaning')?.value||'').trim(),pos:quickMeaningPos[index]||''})).filter(item=>item.text);
  const term=(termInput?.value||'').trim();
  if(!term||!meanings.length){toast('단어 스펠링과 뜻을 입력해 주세요.');return}
 
@@ -355,7 +366,7 @@ function saveQuickWord(){
  if(!Array.isArray(book.words))book.words=[];
 
  const word={
-  id:uid(),term,meaning:meanings.join(' / '),meanings,pos:quickPos,
+  id:uid(),term,meaning:meanings.map(item=>item.text).join(' / '),meanings,pos:meanings.length===1?meanings[0].pos:'',
   pronunciation:'',synonyms:'',antonyms:'',image:'',example:'',explanation:'',
   created:today(),due:today(),stability:1,difficulty:5,reps:0,interval:0,mark:'',lastReview:''
  };
@@ -378,7 +389,8 @@ function saveQuickWord(){
 
  termInput.value='';
  const meaningsWrap=$('#quickMeanings');
- if(meaningsWrap)meaningsWrap.innerHTML='<input type="text" class="field quickinput quickmeaning" lang="ko" inputmode="text" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="단어 뜻" aria-label="단어 뜻">';
+ quickMeaningPos=[''];
+ if(meaningsWrap)meaningsWrap.innerHTML=quickMeaningRow(0);
  termInput.focus({preventScroll:true});
  toast('단어장에 저장했어요.');
 }function addWord(id){
@@ -496,7 +508,7 @@ function startMemorize(){
  if(memorizeFilter==='known')list=list.filter(w=>w.mark==='known');
  if(!list.length){toast('선택한 범위에 해당하는 단어가 없어요.');return}
  if(memorizeOrder==='random'){for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]]}}
- quiz={mode:'memorize',list,index:0,revealed:false,started:Date.now(),knownCount:0,unknownCount:0};
+ quiz={mode:'memorize',list,index:0,revealed:false,revealedMeanings:[],started:Date.now(),knownCount:0,unknownCount:0};
  pushAppHistory('quiz');renderQuiz();
 }
 function markMemorizeWord(mark){
@@ -535,7 +547,14 @@ function renderQuiz(){
  }else if(quiz.mode==='type'){
   root.innerHTML='<div class="eyebrow" style="text-align:center">SPELLING TEST</div><div class="quizcard" style="min-height:230px"><div class="quizmeaning">'+esc(reverse?w.term:w.meaning)+'</div><input class="field" id="typeAnswer" style="margin-top:22px;text-align:center;font-size:18px" placeholder="'+(reverse?'뜻을 입력하세요':'영단어를 입력하세요')+'" autocomplete="off" autocapitalize="off"><div id="typeFeedback" class="note"></div></div><div class="quizbuttons"><button class="btn full" data-action="check-type">정답 확인</button></div>';
  }else if(quiz.mode==='memorize'){
-  root.innerHTML='<div class="eyebrow mem-eyebrow">MEMORIZE</div><button type="button" class="memcard" data-action="flip-memorize"><span class="memcardword">'+esc(w.term)+'</span>'+(quiz.revealed?'<span class="memcardmeaning">'+esc(w.meaning)+'</span>':'<span class="memcardhint">카드를 눌러 뜻 보기</span>')+'</button>'+(quiz.revealed?'<div class="memmarkbuttons"><button type="button" class="memmark memmark-no" data-action="memorize-mark" data-value="unknown"><b>×</b><span>모르는 단어</span></button><button type="button" class="memmark memmark-yes" data-action="memorize-mark" data-value="known"><b>○</b><span>아는 단어</span></button></div>':'<p class="memtapnote">스펠링 카드를 한 번 누르면 뜻이 나타나요.</p>');
+  const entries=meaningEntries(w);
+  if(entries.length<=1){
+   root.innerHTML='<div class="eyebrow mem-eyebrow">MEMORIZE</div><div class="memcard"><div class="memcardword">'+esc(w.term)+'</div>'+(entries[0]?.pos?'<span class="mem-pos-single">'+esc(entries[0].pos)+'</span>':'')+(quiz.revealed?'<button type="button" class="memcardmeaning mem-single-reveal" data-action="flip-memorize">'+esc(entries[0]?.text||w.meaning||'')+'</button>':'<button type="button" class="memcardhint mem-single-reveal" data-action="flip-memorize">뜻 보기</button>')+'</div>'+(quiz.revealed?'<div class="memmarkbuttons"><button type="button" class="memmark memmark-no" data-action="memorize-mark" data-value="unknown"><b>×</b><span>모르는 단어</span></button><button type="button" class="memmark memmark-yes" data-action="memorize-mark" data-value="known"><b>○</b><span>아는 단어</span></button></div>':'<p class="memtapnote">단어 아래를 눌러 뜻을 확인하세요.</p>');
+  }else{
+   const opened=Array.isArray(quiz.revealedMeanings)?quiz.revealedMeanings:[];
+   const allOpened=entries.every((entry,index)=>opened[index]);
+   root.innerHTML='<div class="eyebrow mem-eyebrow">MEMORIZE</div><div class="memcard mem-multi-card"><div class="memcardword">'+esc(w.term)+'</div><div class="mem-meaning-list">'+entries.map((entry,index)=>'<button type="button" class="mem-meaning-row" data-action="reveal-meaning" data-index="'+index+'"><span class="mem-meaning-pos">'+esc(entry.pos||'품사 미설정')+'</span><span class="mem-meaning-blank">'+(opened[index]?esc(entry.text):'뜻 보기')+'</span></button>').join('')+'</div></div>'+(allOpened?'<div class="memmarkbuttons"><button type="button" class="memmark memmark-no" data-action="memorize-mark" data-value="unknown"><b>×</b><span>모르는 단어</span></button><button type="button" class="memmark memmark-yes" data-action="memorize-mark" data-value="known"><b>○</b><span>아는 단어</span></button></div>':'<p class="memtapnote">품사 옆의 빈칸을 하나씩 눌러 뜻을 확인하세요.</p>');
+  }
  }else{
   root.innerHTML='<div class="eyebrow" style="text-align:center">BLINKER</div><div class="quizcard" style="min-height:310px"><div class="quizword">'+esc(w.term)+'</div><div class="quizmeaning" id="blinkMeaning">'+(quiz.revealed?esc(w.meaning):'잠시 후 뜻이 나타나요')+'</div><div class="quizbuttons">'+button(quiz.revealed?'뜻 숨기기':'뜻 보기','flip-blink','btn soft')+'</div><div class="quizbuttons">'+button('이전','blink-prev','btn ghost')+button('다음','blink-next','btn ghost')+'</div></div><div class="quizbuttons">'+button('▶ 자동 반복','blink-play','btn')+button('■ 정지','blink-stop','btn ghost')+'</div>';
  }
@@ -570,13 +589,14 @@ function installDeck(i){const decks=[['영어 기본 표현','영어','apple,사
 function notify(){if(!('Notification'in window)){toast('이 브라우저는 알림을 지원하지 않아요.');return}Notification.requestPermission().then(p=>{if(p==='granted'){const due=allWords().filter(w=>w.lastReview&&isDue(w)).length;new Notification('VocaNote 학습 알림',{body:'오늘 복습할 단어가 '+due+'개 있어요.'});toast('알림 권한을 허용했어요.')}else toast('알림 권한이 허용되지 않았어요.')})}
 function handleAction(a,el){
  const id=el.dataset.id,value=el.dataset.value;
- if(a==='meaning-add'){const wrap=$('#quickMeanings');if(wrap){const input=document.createElement('input');input.type='text';input.className='field quickinput quickmeaning';input.lang='ko';input.inputMode='text';input.autocapitalize='off';input.spellcheck=false;input.autocomplete='off';input.placeholder='추가 뜻';input.setAttribute('aria-label','추가 뜻');wrap.append(input);input.focus()}return}
+ if(a==='meaning-add'){const wrap=$('#quickMeanings');if(wrap){const index=quickMeaningPos.length;quickMeaningPos.push('');wrap.insertAdjacentHTML('beforeend',quickMeaningRow(index));wrap.querySelectorAll('.quickmeaning')[index]?.focus()}return}
  if(a==='goto-books'){setScreen('books');return}
  if(a==='goto-home'){wordQuery='';deleteMode=false;selectedDeleteIds.clear();setScreen('home');return}
  if(a==='open-memorize-setup'){const b=bookById(activeBook);memorizeOrder='ordered';memorizeFilter='all';memorizeStart=1;memorizeEnd=b?.words.length||1;renderMemorizeSetup();return}
  if(a==='back-mem-setup'){renderBookDetail();return}
  if(a==='start-memorize'){startMemorize();return}
- if(a==='flip-memorize'){if(quiz&&quiz.mode==='memorize'){quiz.revealed=!quiz.revealed;renderQuiz()}return}
+ if(a==='flip-memorize'){if(quiz&&quiz.mode==='memorize'){quiz.revealed=true;renderQuiz()}return}
+ if(a==='reveal-meaning'){if(quiz&&quiz.mode==='memorize'){if(!Array.isArray(quiz.revealedMeanings))quiz.revealedMeanings=[];const index=Number(el.dataset.index);if(Number.isInteger(index)&&index>=0)quiz.revealedMeanings[index]=true;renderQuiz()}return}
  if(a==='memorize-mark'){markMemorizeWord(value);return}
  if(a==='new-book'){const raw=window.prompt('새 단어장 이름을 입력해 주세요.');if(raw===null)return;const name=raw.trim();if(!name){toast('단어장 이름을 입력해 주세요.');return}const b={id:uid(),name,language:'',description:'',created:today(),words:[]};state.books.push(b);activeBook=b.id;state.selectedBook=b.id;save();openBook(b.id);return}
  if(a==='select-home-book'){if(bookById(id)){activeBook=id;state.selectedBook=id;save();renderHome()}return}
