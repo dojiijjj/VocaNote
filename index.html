@@ -14,7 +14,7 @@
 @media(max-width:390px){.h1{font-size:22px}.formgrid{grid-template-columns:1fr}.formgroup.wide{grid-column:auto}.quizword{font-size:26px}.calday{min-height:51px}}
 /* Minimal quick-add home */
 body{background:#000!important;color:#fff!important}
-.top,.nav{display:none!important}
+.top{display:none!important}
 .main{min-height:100dvh;padding:28px 18px!important;background:#000!important;display:flex;align-items:flex-start;justify-content:center}
 .quickadd{width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px;padding-top:min(14vh,110px)}
 .quickinput{width:100%;height:58px!important;box-sizing:border-box;background:#111!important;color:#fff!important;border:1px solid #383838!important;border-radius:14px!important;font-size:17px!important;padding:0 16px!important}
@@ -84,8 +84,7 @@ body{background:#000!important;color:#fff!important}
 .memfinishstats b{font-size:28px;color:#fff}
 .memfinishstats span{font-size:12px;color:#aaa}
 @media(max-width:380px){.memchoices-three{grid-template-columns:1fr}.memcard{min-height:220px}.memcardword{font-size:28px}}
-/* Restore persistent bottom navigation; it was hidden by the minimal home override. */
-.nav{display:flex!important;z-index:8}
+/* Bottom navigation uses the single base .nav rule above. */
 .main{padding-bottom:calc(112px + env(safe-area-inset-bottom))!important}
 .wordhead-tools{display:flex;align-items:center;gap:10px}
 .delete-mode-button{border:1px solid #71343b;border-radius:10px;background:#1b0c0e;color:#ffb7bd;padding:8px 12px;font-size:12px;font-weight:800}
