@@ -33,7 +33,7 @@ body{padding-bottom:0!important}
 .quicknavbutton:active,.quicksubmit:active,.poschoice:active,.meaningadd:active,.stats-month-button:active,.stats-day:active{background:#fff!important;color:#000!important;border-color:#fff!important;transform:scale(.985)}
 .quicknavbutton:focus-visible,.quicksubmit:focus-visible,.poschoice:focus-visible,.stats-month-button:focus-visible,.stats-day:focus-visible{outline:2px solid #fff;outline-offset:3px}
 button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.stats-page{width:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px;padding-top:8px}
+.home-book-tabs{display:flex;align-items:center;gap:7px;overflow-x:auto;padding:4px 0 12px;margin-bottom:8px;scrollbar-width:none}.home-book-tab,.home-book-add,.home-book-rename{flex:none;border:1px solid #444;border-radius:999px;padding:9px 13px;background:#111;color:#ddd;font-size:12px;font-weight:750;white-space:nowrap}.home-book-tab.active{background:#fff;color:#000;border-color:#fff}.home-book-add{background:#222;color:#fff}.home-book-rename{background:transparent;color:#aaa}.stats-page{width:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:16px;padding-top:8px}
 .stats-back{align-self:flex-start;border:0;background:transparent;color:#ddd;font-size:14px;font-weight:750;padding:8px 0}
 .stats-panel{padding:14px;border:1px solid #303030;border-radius:16px;background:#0b0b0b}
 .stats-month{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
@@ -240,6 +240,9 @@ function renderHome(){
  if(!bookById(activeBook)){activeBook=state.books[0].id;state.selectedBook=activeBook;save()}
  $('#main').innerHTML='<section class="quickadd">'+
  '<div class="accountbar"><span id="syncStatus">동기화 연결됨</span><button type="button" id="authLogout">로그아웃</button></div>'+
+ '<div class="home-book-tabs" aria-label="단어장 선택">'+state.books.map(b=>'<button type="button" class="home-book-tab '+(b.id===activeBook?'active':'')+'" data-action="select-home-book" data-id="'+esc(b.id)+'">'+esc(b.name)+'</button>').join('')+
+ '<button type="button" class="home-book-add" data-action="new-book">+ 단어장 추가</button>'+
+ (bookById(activeBook)?'<button type="button" class="home-book-rename" data-action="rename-home-book">이름 변경</button>':'')+'</div>'+
  '<input type="text" class="field quickinput" id="quickTerm" lang="en" inputmode="text" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="단어 스펠링" aria-label="단어 스펠링">'+
  '<div id="quickMeanings" class="quickmeanings"><input type="text" class="field quickinput quickmeaning" lang="ko" inputmode="text" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="단어 뜻" aria-label="단어 뜻"></div>'+
  '<button type="button" class="meaningadd" data-action="meaning-add">+ 뜻 추가</button>'+
@@ -573,6 +576,8 @@ function handleAction(a,el){
  if(a==='flip-memorize'){if(quiz&&quiz.mode==='memorize'){quiz.revealed=!quiz.revealed;renderQuiz()}return}
  if(a==='memorize-mark'){markMemorizeWord(value);return}
  if(a==='new-book'){newBook();return}
+ if(a==='select-home-book'){if(bookById(id)){activeBook=id;state.selectedBook=id;save();renderHome()}return}
+ if(a==='rename-home-book'){const b=bookById(activeBook);if(!b)return;const name=prompt('새 단어장 이름을 입력해 주세요.',b.name);if(name===null)return;const trimmed=name.trim();if(!trimmed){toast('단어장 이름을 입력해 주세요.');return}b.name=trimmed;save();renderHome();toast('단어장 이름을 변경했어요.');return}
  if(a==='save-book'){const name=$('#bookName').value.trim();if(!name){toast('단어장 이름을 입력해 주세요.');return}const b={id:uid(),name,language:$('#bookLang').value,description:$('#bookDesc').value.trim(),created:today(),words:[]};state.books.push(b);activeBook=b.id;state.selectedBook=b.id;save();closeModal();openBook(b.id);return}
  if(a==='open-book'){bookFilter='all';wordQuery='';openBook(id);return}
  if(a==='scan-photo'){if(!bookById(activeBook)){toast('먼저 단어장을 선택해 주세요.');return}$('#ocrFile').click();return}
