@@ -138,8 +138,8 @@ function renderHome(){
  }
  if(!bookById(activeBook)){activeBook=state.books[0].id;state.selectedBook=activeBook;save()}
  $('#main').innerHTML='<section class="quickadd">'+
- '<input class="field quickinput" id="quickTerm" autocomplete="off" placeholder="단어 스펠링" aria-label="단어 스펠링">'+
- '<div id="quickMeanings" class="quickmeanings"><input class="field quickinput quickmeaning" autocomplete="off" placeholder="단어 뜻" aria-label="단어 뜻"></div>'+
+ '<input type="text" class="field quickinput" id="quickTerm" lang="en" inputmode="text" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="단어 스펠링" aria-label="단어 스펠링">'+
+ '<div id="quickMeanings" class="quickmeanings"><input type="text" class="field quickinput quickmeaning" lang="ko" inputmode="text" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="단어 뜻" aria-label="단어 뜻"></div>'+
  '<button type="button" class="meaningadd" data-action="meaning-add">+ 뜻 추가</button>'+
  '<div class="poschoices" aria-label="품사 선택">'+
  ['동사','명사','형용사','부사'].map(p=>'<button type="button" class="poschoice '+(quickPos===p?'selected':'')+'" data-quick-pos="'+p+'" aria-pressed="'+(quickPos===p?'true':'false')+'">'+p+'</button>').join('')+
@@ -244,7 +244,7 @@ function saveQuickWord(){
 
  termInput.value='';
  const meaningsWrap=$('#quickMeanings');
- if(meaningsWrap)meaningsWrap.innerHTML='<input class="field quickinput quickmeaning" autocomplete="off" placeholder="단어 뜻" aria-label="단어 뜻">';
+ if(meaningsWrap)meaningsWrap.innerHTML='<input type="text" class="field quickinput quickmeaning" lang="ko" inputmode="text" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="단어 뜻" aria-label="단어 뜻">';
  termInput.focus({preventScroll:true});
  toast('단어장에 저장했어요.');
 }function addWord(id){
@@ -435,7 +435,7 @@ function installDeck(i){const decks=[['영어 기본 표현','영어','apple,사
 function notify(){if(!('Notification'in window)){toast('이 브라우저는 알림을 지원하지 않아요.');return}Notification.requestPermission().then(p=>{if(p==='granted'){const due=allWords().filter(w=>w.lastReview&&isDue(w)).length;new Notification('VocaNote 학습 알림',{body:'오늘 복습할 단어가 '+due+'개 있어요.'});toast('알림 권한을 허용했어요.')}else toast('알림 권한이 허용되지 않았어요.')})}
 function handleAction(a,el){
  const id=el.dataset.id,value=el.dataset.value;
- if(a==='meaning-add'){const wrap=$('#quickMeanings');if(wrap){const input=document.createElement('input');input.className='field quickinput quickmeaning';input.autocomplete='off';input.placeholder='추가 뜻';input.setAttribute('aria-label','추가 뜻');wrap.append(input);input.focus()}return}
+ if(a==='meaning-add'){const wrap=$('#quickMeanings');if(wrap){const input=document.createElement('input');input.type='text';input.className='field quickinput quickmeaning';input.lang='ko';input.inputMode='text';input.autocapitalize='off';input.spellcheck=false;input.autocomplete='off';input.placeholder='추가 뜻';input.setAttribute('aria-label','추가 뜻');wrap.append(input);input.focus()}return}
  if(a==='goto-books'){setScreen('books');return}
  if(a==='goto-home'){wordQuery='';setScreen('home');return}
  if(a==='open-memorize-setup'){const b=bookById(activeBook);memorizeOrder='ordered';memorizeFilter='all';memorizeStart=1;memorizeEnd=b?.words.length||1;renderMemorizeSetup();return}
