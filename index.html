@@ -84,6 +84,20 @@ body{background:#000!important;color:#fff!important}
 .memfinishstats b{font-size:28px;color:#fff}
 .memfinishstats span{font-size:12px;color:#aaa}
 @media(max-width:380px){.memchoices-three{grid-template-columns:1fr}.memcard{min-height:220px}.memcardword{font-size:28px}}
+/* Restore persistent bottom navigation; it was hidden by the minimal home override. */
+.nav{display:flex!important;z-index:40}
+.main{padding-bottom:calc(112px + env(safe-area-inset-bottom))!important}
+.wordhead-tools{display:flex;align-items:center;gap:10px}
+.delete-mode-button{border:1px solid #71343b;border-radius:10px;background:#1b0c0e;color:#ffb7bd;padding:8px 12px;font-size:12px;font-weight:800}
+.bulkdeletebar{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #343434;border-radius:13px;background:#101010}
+.bulkdeletebar span{flex:1;text-align:center;color:#ddd;font-size:12px;font-weight:750;white-space:nowrap}
+.bulkselect,.bulkremove{min-height:38px;border-radius:10px;padding:0 11px;font-size:12px;font-weight:800}
+.bulkselect{border:1px solid #444;background:#181818;color:#fff}
+.bulkremove{border:1px solid #8b343e;background:#5b1820;color:#fff}
+.bulkremove:disabled{opacity:.35}
+.deletecheck{flex:none;width:22px;height:22px;border:1px solid #777;border-radius:50%;display:grid;place-items:center;color:#000;background:#fff;font-size:13px;font-weight:900}
+.wordentry-delete-selected{border-color:#fff!important;background:#252525!important;box-shadow:inset 0 0 0 1px #fff}
+.wordentry-delete-selected .deletecheck{background:#fff;border-color:#fff}
 </style>
 </head>
 <body>
@@ -119,6 +133,7 @@ if(!Array.isArray(state.memorizeHistory))state.memorizeHistory=[];
 state.books.forEach(b=>{if(!Array.isArray(b.words))b.words=[]});
 let screen='home',selectedDate=today(),calCursor=new Date(),activeBook=state.selectedBook||state.books[0]?.id||null,bookFilter='all',wordQuery='',quiz=null,blinkTimer=null,quizTimer=null,searchOpen=false,pendingOcrWords=[],pendingOcrBookId=null;
 let quickPos='';
+let deleteMode=false,selectedDeleteIds=new Set();
 let memorizeOrder='ordered',memorizeFilter='all',memorizeStart=1,memorizeEnd=1;
 const save=()=>localStorage.setItem(STORE,JSON.stringify(state));
 function recordMemorizeResult(w,mark){
@@ -135,7 +150,7 @@ const recallRate=w=>{if(!w.lastReview)return 100;const elapsed=Math.max(0,Math.f
 const toast=msg=>{const root=$('#toastRoot');root.innerHTML='<div class="toast">'+esc(msg)+'</div>';setTimeout(()=>root.innerHTML='',2300)};
 const button=(label,action,cls='btn')=>'<button class="'+cls+'" data-action="'+action+'">'+label+'</button>';
 function pushAppHistory(layer='screen'){history.pushState({vocaNote:true,screen,layer},'',location.href)}
-function setScreen(s){if(s!==screen){screen=s;pushAppHistory('screen')}$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.screen===s));render()}
+function setScreen(s){if(s!=='books'&&s!=='book-detail'){deleteMode=false;selectedDeleteIds.clear()}if(s!==screen){screen=s;pushAppHistory('screen')}$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.screen===s));render()}
 function render(){if(screen==='home')renderHome();if(screen==='books')renderBooks();if(screen==='book-detail')renderBookDetail();if(screen==='calendar')renderCalendar();if(screen==='stats')renderStats();if(screen==='settings')renderSettings();$$('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.screen===screen||(screen==='book-detail'&&b.dataset.screen==='books')));const dark=true;state.settings.theme='dark';document.body.classList.toggle('dark',dark);const themeMeta=$('meta[name="theme-color"]');if(themeMeta)themeMeta.content='#000000'}
 function renderHome(){
  if(!state.books.length){
@@ -180,12 +195,18 @@ function renderMemorizeSetup(){
  const total=b.words.length;
  $('#main').innerHTML='<section class="wordlibrary memsetup"><div class="wordlibrary-head"><button type="button" class="backtoadd" data-action="back-mem-setup">‹ 단어장</button><span class="wordcount">'+total+'개 단어</span></div><h1 class="wordlibrary-title">암기 설정</h1><p class="memintro">순서와 범위를 정한 뒤 암기를 시작하세요.</p><div class="memgroup"><div class="memlabel">학습 순서</div><div class="memchoices"><button type="button" class="memchoice '+(memorizeOrder==='ordered'?'active':'')+'" data-mem-order="ordered">순서대로</button><button type="button" class="memchoice '+(memorizeOrder==='random'?'active':'')+'" data-mem-order="random">랜덤</button></div></div><div class="memgroup"><div class="memlabel">단어 범위</div><div class="memrange"><label>시작<input class="field" id="memStart" type="number" min="1" max="'+Math.max(1,total)+'" value="'+memorizeStart+'"></label><span>~</span><label>끝<input class="field" id="memEnd" type="number" min="1" max="'+Math.max(1,total)+'" value="'+memorizeEnd+'"></label></div><p class="memhint">단어장에 저장된 순서 기준 · 1~'+total+'번</p></div><div class="memgroup"><div class="memlabel">학습할 단어</div><div class="memchoices memchoices-three"><button type="button" class="memchoice '+(memorizeFilter==='all'?'active':'')+'" data-mem-filter="all">전체</button><button type="button" class="memchoice '+(memorizeFilter==='unknown'?'active':'')+'" data-mem-filter="unknown">모르는 단어</button><button type="button" class="memchoice '+(memorizeFilter==='known'?'active':'')+'" data-mem-filter="known">아는 단어</button></div></div><button type="button" class="memorizeopen memstart" data-action="start-memorize" '+(total?'':'disabled')+'>암기 시작</button></section>';
 }
-function openBook(id){activeBook=id;state.selectedBook=id;save();const b=bookById(id);if(!b)return;screen='book-detail';pushAppHistory('screen');renderBookDetail()}
+function openBook(id){activeBook=id;state.selectedBook=id;deleteMode=false;selectedDeleteIds.clear();save();const b=bookById(id);if(!b)return;screen='book-detail';pushAppHistory('screen');renderBookDetail()}
 function renderBookDetail(){
  const b=bookById(activeBook);if(!b){setScreen('home');return}
  const words=b.words.filter(w=>!wordQuery||[w.term,w.meaning,w.pos].join(' ').toLowerCase().includes(wordQuery.toLowerCase()));
- const rows=words.map(w=>'<button type="button" class="wordentry '+(w.mark==='unknown'?'wordentry-unknown':'')+'" data-action="edit-word" data-id="'+w.id+'"><span class="wordentrymain"><span class="wordentrytop"><b>'+esc(w.term)+'</b>'+(w.pos?'<span class="wordpos">'+esc(w.pos)+'</span>':'')+'</span><span class="wordentrymeaning">'+esc(w.meaning)+'</span></span></button>').join('');
- $('#main').innerHTML='<section class="wordlibrary"><div class="wordlibrary-head"><button type="button" class="backtoadd" data-action="goto-home">‹ 단어 추가</button><span class="wordcount">'+b.words.length+'개 단어</span></div><h1 class="wordlibrary-title">단어장</h1><input class="field wordsearch" id="wordSearch" placeholder="단어 또는 뜻 검색" value="'+esc(wordQuery)+'"><div class="wordlist">'+(rows||'<div class="empty">아직 저장된 단어가 없어요.</div>')+'</div><div class="memorizefooter"><button type="button" class="memorizeopen" data-action="open-memorize-setup">암기</button></div></section>';
+ const selectedCount=b.words.filter(w=>selectedDeleteIds.has(w.id)).length;
+ const rows=words.map(w=>{
+  const selected=selectedDeleteIds.has(w.id);
+  return '<button type="button" class="wordentry '+(w.mark==='unknown'?'wordentry-unknown ':'')+(deleteMode&&selected?'wordentry-delete-selected':'')+'" data-action="'+(deleteMode?'toggle-delete-word':'edit-word')+'" data-id="'+w.id+'" '+(deleteMode?'aria-pressed="'+(selected?'true':'false')+'"':'')+'>'+(deleteMode?'<span class="deletecheck" aria-hidden="true">'+(selected?'✓':'')+'</span>':'')+'<span class="wordentrymain"><span class="wordentrytop"><b>'+esc(w.term)+'</b>'+(w.pos?'<span class="wordpos">'+esc(w.pos)+'</span>':'')+'</span><span class="wordentrymeaning">'+esc(w.meaning)+'</span></span></button>';
+ }).join('');
+ const allVisibleSelected=words.length>0&&words.every(w=>selectedDeleteIds.has(w.id));
+ const bulkBar=deleteMode?'<div class="bulkdeletebar"><button type="button" class="bulkselect" data-action="select-all-delete">'+(allVisibleSelected?'선택 해제':'전체 선택')+'</button><span>'+selectedCount+'개 선택</span><button type="button" class="bulkremove" data-action="delete-selected-words" '+(selectedCount?'':'disabled')+'>선택 삭제</button></div>':'';
+ $('#main').innerHTML='<section class="wordlibrary"><div class="wordlibrary-head"><button type="button" class="backtoadd" data-action="goto-home">‹ 단어 추가</button><div class="wordhead-tools"><span class="wordcount">'+b.words.length+'개 단어</span><button type="button" class="delete-mode-button" data-action="toggle-delete-mode">'+(deleteMode?'취소':'삭제')+'</button></div></div><h1 class="wordlibrary-title">단어장</h1><input class="field wordsearch" id="wordSearch" placeholder="단어 또는 뜻 검색" value="'+esc(wordQuery)+'">'+bulkBar+'<div class="wordlist">'+(rows||'<div class="empty">아직 저장된 단어가 없어요.</div>')+'</div><div class="memorizefooter"><button type="button" class="memorizeopen" data-action="open-memorize-setup">암기</button></div></section>';
 }function renderCalendar(){
  const y=calCursor.getFullYear(),m=calCursor.getMonth(),first=new Date(y,m,1),days=new Date(y,m+1,0).getDate(),offset=first.getDay();
  const hist={};state.history.forEach(h=>{hist[h.date]=(hist[h.date]||0)+1});state.quizHistory.forEach(h=>{hist[h.date]=(hist[h.date]||0)+1});
@@ -455,7 +476,7 @@ function handleAction(a,el){
  const id=el.dataset.id,value=el.dataset.value;
  if(a==='meaning-add'){const wrap=$('#quickMeanings');if(wrap){const input=document.createElement('input');input.type='text';input.className='field quickinput quickmeaning';input.lang='ko';input.inputMode='text';input.autocapitalize='off';input.spellcheck=false;input.autocomplete='off';input.placeholder='추가 뜻';input.setAttribute('aria-label','추가 뜻');wrap.append(input);input.focus()}return}
  if(a==='goto-books'){setScreen('books');return}
- if(a==='goto-home'){wordQuery='';setScreen('home');return}
+ if(a==='goto-home'){wordQuery='';deleteMode=false;selectedDeleteIds.clear();setScreen('home');return}
  if(a==='open-memorize-setup'){const b=bookById(activeBook);memorizeOrder='ordered';memorizeFilter='all';memorizeStart=1;memorizeEnd=b?.words.length||1;renderMemorizeSetup();return}
  if(a==='back-mem-setup'){renderBookDetail();return}
  if(a==='start-memorize'){startMemorize();return}
@@ -468,6 +489,10 @@ function handleAction(a,el){
  if(a==='save-ocr-words'){saveOcrWords();return}
  if(a==='add-word'){addWord();return}
  if(a==='edit-word'){addWord(id);return}
+ if(a==='toggle-delete-mode'){deleteMode=!deleteMode;selectedDeleteIds.clear();renderBookDetail();return}
+ if(a==='toggle-delete-word'){if(selectedDeleteIds.has(id))selectedDeleteIds.delete(id);else selectedDeleteIds.add(id);renderBookDetail();return}
+ if(a==='select-all-delete'){const b=bookById(activeBook);if(!b)return;const visible=b.words.filter(w=>!wordQuery||[w.term,w.meaning,w.pos].join(' ').toLowerCase().includes(wordQuery.toLowerCase()));const allSelected=visible.length>0&&visible.every(w=>selectedDeleteIds.has(w.id));visible.forEach(w=>allSelected?selectedDeleteIds.delete(w.id):selectedDeleteIds.add(w.id));renderBookDetail();return}
+ if(a==='delete-selected-words'){const b=bookById(activeBook);if(!b)return;const ids=new Set(b.words.filter(w=>selectedDeleteIds.has(w.id)).map(w=>w.id));if(!ids.size){toast('삭제할 단어를 선택해 주세요.');return}if(!confirm('선택한 '+ids.size+'개 단어를 삭제할까요?'))return;b.words=b.words.filter(w=>!ids.has(w.id));save();deleteMode=false;selectedDeleteIds.clear();renderBookDetail();toast(ids.size+'개 단어를 삭제했어요.');return}
  if(a==='save-word'){saveWord();return}
  if(a==='close-modal'){closeModal();return}
  if(a==='mark-known'){updateMark(id,'known');return}
