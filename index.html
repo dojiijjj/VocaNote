@@ -507,7 +507,7 @@ $('#main').addEventListener('change',e=>{const id=e.target.id,s=state.settings;i
 $('#importFile').addEventListener('change',e=>{const file=e.target.files[0];if(file)onImportFile(file,e.target.dataset.kind);e.target.value=''});
 $('#ocrFile').addEventListener('change',e=>{const files=Array.from(e.target.files||[]);e.target.value='';if(files.length)scanPhotos(files)});
 $('#modalRoot').addEventListener('change',e=>{if(e.target.id==='wordImageFile'){const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const scale=Math.min(1,700/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);$('#w_image').value=c.toDataURL('image/jpeg',.78);toast('사진을 추가했어요.')};img.onerror=()=>toast('이미지를 불러오지 못했어요.');img.src=reader.result};reader.readAsDataURL(file)}});
-if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}))}
+if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}))}
 history.replaceState({vocaNote:true,screen,layer:'screen'},'',location.href);
 render();
 if('Notification'in window&&Notification.permission==='granted'&&state.settings.reminderTime){const now=new Date(),[h,m]=state.settings.reminderTime.split(':').map(Number);if(now.getHours()===h&&now.getMinutes()<10){const n=allWords().filter(isDue).length;if(n)new Notification('VocaNote',{body:'오늘 복습할 단어가 '+n+'개 있어요.'})}}
