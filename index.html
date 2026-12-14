@@ -120,6 +120,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .deletecheck{flex:none;width:22px;height:22px;border:1px solid #777;border-radius:50%;display:grid;place-items:center;color:#000;background:#fff;font-size:13px;font-weight:900}
 .wordentry-delete-selected{border-color:#fff!important;background:#252525!important;box-shadow:inset 0 0 0 1px #fff}
 .wordentry-delete-selected .deletecheck{background:#fff;border-color:#fff}
+.authbox{width:100%;max-width:460px;margin:12vh auto 0;display:flex;flex-direction:column;gap:13px}.authbox h1{font-size:25px;margin:0}.authbox p{color:#aaa;font-size:13px;line-height:1.6}.authmessage{min-height:20px}.accountbar{display:flex;justify-content:space-between;align-items:center;color:#888;font-size:11px;margin-bottom:2px}.accountbar button{border:1px solid #444;border-radius:9px;background:#111;color:#ddd;padding:7px 10px;font-size:11px}
 </style>
 </head>
 <body>
@@ -129,8 +130,14 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 </div>
 <div id="modalRoot"></div><div id="quizRoot"></div><div id="toastRoot"></div>
 <input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden><input id="ocrFile" type="file" accept="image/*" multiple hidden>
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, collection, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 'use strict';
+const firebaseConfig={apiKey:"AIzaSyBJSxYiQan3UOsybZcvT8cJJMocANLitn4",authDomain:"vocanote-8fa43.firebaseapp.com",projectId:"vocanote-8fa43",storageBucket:"vocanote-8fa43.firebasestorage.app",messagingSenderId:"794277775955",appId:"1:794277775955:web:80653f44b1e11a621b94a6"};
+const firebaseApp=initializeApp(firebaseConfig),auth=getAuth(firebaseApp),db=getFirestore(firebaseApp);
+let currentUser=null,cloudReady=false,syncTimer=null,syncBusy=false,syncAgain=false;
 const STORE='vocanote-v1';
 const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
@@ -150,7 +157,63 @@ let screen='home',selectedDate=today(),calCursor=new Date(),activeBook=state.sel
 let quickPos='';
 let deleteMode=false,selectedDeleteIds=new Set();
 let memorizeOrder='ordered',memorizeFilter='all',memorizeStart=1,memorizeEnd=1;
-const save=()=>localStorage.setItem(STORE,JSON.stringify(state));
+function save(){
+ localStorage.setItem(STORE,JSON.stringify(state));
+ if(currentUser&&cloudReady){clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncToCloud().catch(err=>{console.error('Cloud sync failed',err);toast('클라우드 저장 실패: '+(err.code||'연결 확인'))}),700)}
+}
+function userRoot(){return doc(db,'users',currentUser.uid,'app','main')}
+async function syncToCloud(){
+ if(!currentUser||!cloudReady)return;
+ if(syncBusy){syncAgain=true;return}
+ syncBusy=true;
+ try{
+  const metadata={...state,books:state.books.map(({words,...book})=>book),updatedAt:Date.now()};
+  await setDoc(userRoot(),metadata);
+  for(const book of state.books){
+   const col=collection(db,'users',currentUser.uid,'books',book.id,'words');
+   const remote=await getDocs(col),localIds=new Set(book.words.map(w=>String(w.id)));
+   let batch=writeBatch(db),count=0;
+   for(const word of book.words){batch.set(doc(col,String(word.id)),word);count++;if(count>=450){await batch.commit();batch=writeBatch(db);count=0}}
+   for(const snap of remote.docs){if(!localIds.has(snap.id)){batch.delete(snap.ref);count++;if(count>=450){await batch.commit();batch=writeBatch(db);count=0}}}
+   if(count)await batch.commit();
+  }
+  setSyncLabel('동기화 완료');
+ }finally{syncBusy=false;if(syncAgain){syncAgain=false;syncToCloud().catch(console.error)}}
+}
+async function loadCloudState(){
+ const root=await getDoc(userRoot());
+ if(!root.exists()){await syncToCloud();return}
+ const remote=root.data(),books=[];
+ for(const meta of (remote.books||[])){
+  const snap=await getDocs(collection(db,'users',currentUser.uid,'books',meta.id,'words'));
+  books.push({...meta,words:snap.docs.map(d=>d.data())});
+ }
+ state={...defaultState(),...remote,books:books.length?books:(remote.books||[]).map(b=>({...b,words:[]}))};
+ if(!state.settings)state.settings=defaultState().settings;
+ if(!Array.isArray(state.memorizeHistory))state.memorizeHistory=[];
+ activeBook=state.selectedBook||state.books[0]?.id||null;
+ localStorage.setItem(STORE,JSON.stringify(state));
+}
+function setSyncLabel(message){const el=$('#syncStatus');if(el)el.textContent=message}
+function renderAuth(){
+ $('#main').innerHTML='<section class="authbox"><h1>VocaNote 동기화</h1><p>갤럭시와 아이패드에서 같은 이메일 계정으로 로그인하세요.</p><input id="authEmail" class="field quickinput" type="email" autocomplete="email" placeholder="이메일"><input id="authPassword" class="field quickinput" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)"><button id="authLogin" class="quicksubmit">로그인</button><button id="authRegister" class="quicknavbutton">새 계정 만들기</button><p id="authMessage" class="authmessage">처음이면 새 계정 만들기를 누르세요.</p></section>';
+ $('#authLogin').onclick=()=>authenticate(false);$('#authRegister').onclick=()=>authenticate(true);
+}
+async function authenticate(create){
+ const email=$('#authEmail').value.trim(),password=$('#authPassword').value,msg=$('#authMessage');
+ if(!email||password.length<6){msg.textContent='이메일과 6자 이상 비밀번호를 입력해 주세요.';return}
+ $('#authLogin').disabled=$('#authRegister').disabled=true;msg.textContent='처리 중…';
+ try{if(create)await createUserWithEmailAndPassword(auth,email,password);else await signInWithEmailAndPassword(auth,email,password)}
+ catch(e){msg.textContent=({'auth/email-already-in-use':'이미 가입된 이메일입니다. 로그인해 주세요.','auth/invalid-credential':'이메일 또는 비밀번호가 올바르지 않습니다.','auth/weak-password':'비밀번호는 6자 이상이어야 합니다.','auth/invalid-email':'이메일 형식이 올바르지 않습니다.'})[e.code]||('오류: '+e.code)}
+ finally{if($('#authLogin'))$('#authLogin').disabled=false;if($('#authRegister'))$('#authRegister').disabled=false}
+}
+async function startCloudSession(user){
+ currentUser=user;cloudReady=false;
+ if(!user){renderAuth();return}
+ try{await loadCloudState();cloudReady=true;render();setSyncLabel('동기화 완료')}
+ catch(e){console.error(e);setSyncLabel('연결 오류');toast('클라우드 연결 실패. Firestore 보안 규칙을 확인해 주세요.')}
+}
+
 function recordMemorizeResult(w,mark){
  const date=today(),item={date,wordId:w.id,bookId:activeBook,term:w.term,meaning:w.meaning,mark};
  const index=state.memorizeHistory.findIndex(h=>h.date===date&&h.wordId===w.id&&h.bookId===activeBook);
@@ -174,7 +237,7 @@ function renderHome(){
  }
  if(!bookById(activeBook)){activeBook=state.books[0].id;state.selectedBook=activeBook;save()}
  $('#main').innerHTML='<section class="quickadd">'+
- '<input type="text" class="field quickinput" id="quickTerm" lang="en" inputmode="text" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="단어 스펠링" aria-label="단어 스펠링">'+
+ '<div class="accountbar"><span id="syncStatus">동기화 연결됨</span><button type="button" id="authLogout">로그아웃</button></div>'+\n '<input type="text" class="field quickinput" id="quickTerm" lang="en" inputmode="text" autocapitalize="none" spellcheck="false" autocomplete="off" placeholder="단어 스펠링" aria-label="단어 스펠링">'+
  '<div id="quickMeanings" class="quickmeanings"><input type="text" class="field quickinput quickmeaning" lang="ko" inputmode="text" autocapitalize="off" spellcheck="false" autocomplete="off" placeholder="단어 뜻" aria-label="단어 뜻"></div>'+
  '<button type="button" class="meaningadd" data-action="meaning-add">+ 뜻 추가</button>'+
  '<div class="poschoices" aria-label="품사 선택">'+
@@ -204,7 +267,7 @@ function renderHome(){
  if(booksButton)booksButton.addEventListener('click',event=>{event.preventDefault();setScreen('books')});
  const statsButton=$('#quickStats');
  if(statsButton)statsButton.addEventListener('click',event=>{event.preventDefault();setScreen('stats')});
- const term=$('#quickTerm');if(term)term.focus({preventScroll:true});
+ const logout=$('#authLogout');if(logout)logout.onclick=()=>signOut(auth);\n const term=$('#quickTerm');if(term)term.focus({preventScroll:true});
 }function renderBooks(){
  if(!state.books.length){const b={id:uid(),name:'나의 단어장',language:'영어',description:'',created:today(),words:[]};state.books.push(b);activeBook=b.id;state.selectedBook=activeBook;save()}
  if(!bookById(activeBook)){activeBook=state.books[0].id;state.selectedBook=activeBook;save()}
@@ -574,7 +637,7 @@ $('#ocrFile').addEventListener('change',e=>{const files=Array.from(e.target.file
 $('#modalRoot').addEventListener('change',e=>{if(e.target.id==='wordImageFile'){const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const scale=Math.min(1,700/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);$('#w_image').value=c.toDataURL('image/jpeg',.78);toast('사진을 추가했어요.')};img.onerror=()=>toast('이미지를 불러오지 못했어요.');img.src=reader.result};reader.readAsDataURL(file)}});
 if('serviceWorker'in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}))}
 history.replaceState({vocaNote:true,screen,layer:'screen'},'',location.href);
-render();
+onAuthStateChanged(auth,user=>startCloudSession(user));
 if('Notification'in window&&Notification.permission==='granted'&&state.settings.reminderTime){const now=new Date(),[h,m]=state.settings.reminderTime.split(':').map(Number);if(now.getHours()===h&&now.getMinutes()<10){const n=allWords().filter(isDue).length;if(n)new Notification('VocaNote',{body:'오늘 복습할 단어가 '+n+'개 있어요.'})}}
 </script>
 </body>
