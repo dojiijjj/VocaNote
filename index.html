@@ -517,7 +517,7 @@ function markMemorizeWord(mark){
  w.memorizeCount=(Number(w.memorizeCount)||0)+1;
  w.mark=mark;recordMemorizeResult(w,mark);save();
  if(mark==='known')quiz.knownCount++;else quiz.unknownCount++;
- if(quiz.index<quiz.list.length-1){quiz.index++;quiz.revealed=false;renderQuiz()}else finishMemorize();
+ if(quiz.index<quiz.list.length-1){quiz.index++;quiz.revealed=false;quiz.revealedMeanings=[];renderQuiz()}else finishMemorize();
 }
 function finishMemorize(){
  if(!quiz)return;
