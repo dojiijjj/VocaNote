@@ -182,7 +182,7 @@ async function syncToCloud(){
 }
 async function loadCloudState(){
  const root=await getDoc(userRoot());
- if(!root.exists()){await syncToCloud();return}
+ if(!root.exists()){cloudReady=true;await syncToCloud();return}
  const remote=root.data(),books=[];
  for(const meta of (remote.books||[])){
   const snap=await getDocs(collection(db,'users',currentUser.uid,'books',meta.id,'words'));
