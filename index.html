@@ -132,11 +132,12 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <input id="importFile" type="file" accept=".json,.csv,application/json,text/csv" hidden><input id="ocrFile" type="file" accept="image/*" multiple hidden>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import { getAuth, setPersistence, browserLocalPersistence, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 'use strict';
 const firebaseConfig={apiKey:"AIzaSyBJSxYiQan3UOsybZcvT8cJJMocANLitn4",authDomain:"vocanote-8fa43.firebaseapp.com",projectId:"vocanote-8fa43",storageBucket:"vocanote-8fa43.firebasestorage.app",messagingSenderId:"794277775955",appId:"1:794277775955:web:80653f44b1e11a621b94a6"};
 const firebaseApp=initializeApp(firebaseConfig),auth=getAuth(firebaseApp),db=getFirestore(firebaseApp);
+try{await setPersistence(auth,browserLocalPersistence)}catch(e){console.warn("Auth persistence setup failed; using Firebase default persistence",e)}
 let currentUser=null,cloudReady=false,syncTimer=null,syncBusy=false,syncAgain=false;
 const STORE='vocanote-v1';
 const $=s=>document.querySelector(s);
